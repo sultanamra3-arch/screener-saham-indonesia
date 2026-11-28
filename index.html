@@ -1750,11 +1750,7 @@ function drawChart(el, dates, vals, a, rawan, future, idr, opt){
   infoLines(ch,s,T.concat(fut),el,opt.dkey,idr);
   if(opt.fibBox) opt.fibBox.innerHTML="";
   if(opt.pbtBox) opt.pbtBox.innerHTML="";
-  if(on.has("pbt")&&IS_ID&&typeof PBT!=="undefined"&&PBT&&opt.dkey&&typeof pbtDraw==="function"){
-    const st=CYC&&CYC.stocks&&CYC.stocks[opt.dkey];
-    if(st) pbtDraw(ch,T,opt.dkey,opt.pbtBox,good,bad);
-    else if(opt.pbtBox) opt.pbtBox.innerHTML=`<p class="note" style="margin:2px 0 6px">📈 Pullback Tren hanya untuk saham. Pilih saham di bawah ini.</p>`;
-    pbtList(opt.pbtBox,opt.dkey,!st||!((PBT.trades||{})[opt.dkey]||[]).length); }
+  if(on.has("pbt")&&IS_ID&&typeof PBT!=="undefined"&&PBT&&opt.dkey&&typeof pbtDraw==="function") pbtDraw(ch,T,opt.dkey,opt.pbtBox,good,bad);
   if(on.has("fib")&&opt.tz) fibDraw(ch,el,opt.tz,good,warn,opt.fibBox,isIdxU(opt));
   // panel bawah
   const P=opt.panels; const all=[ch];
@@ -1803,15 +1799,6 @@ function pbtDraw(ch,T,t,box,good,bad){
     ${nw?` <span class="st buy">${T("Sinyal beli hari ini","Memenuhi syarat hari ini")}</span>`:""}${op?` <span class="st hold">Berjalan sejak ${tgl(op.d,1)} (${op.cur>0?"+":""}${nf(op.cur,1)}%)</span>`:""}${PBT.mkt&&!PBT.mkt.ok?` <span class="note">· sinyal baru ditunda: IHSG di bawah rata-rata ${PBT.rule.idx} hari</span>`:""}
     ${L.length?`<details style="margin-top:4px"><summary class="note" style="cursor:pointer">Rincian transaksi</summary><div class="dl" style="margin-top:6px">${L.slice().reverse().slice(0,12).map(x=>`<div><span>${tgl(x[0],1)} ${usd(x[1])} → ${tgl(x[2],1)} ${usd(x[3])}</span><span class="num">${pc(x[4])}</span></div>`).join("")}</div></details>`:""}</div>`;
 }
-function pbtList(box,cur,open){
-  const tr=(typeof PBT!=="undefined"&&PBT&&PBT.trades)||{}, L=Object.keys(tr).filter(k=>tr[k].length&&CYC&&CYC.stocks&&CYC.stocks[k]).sort();
-  if(!box||!L.length) return;
-  const d=document.createElement("details"); d.className="pbtl"; d.open=!!open; d.style.margin="2px 0 10px";
-  d.innerHTML=`<summary style="cursor:pointer;font-size:13px;font-weight:700">📋 Saham dengan riwayat Pullback Tren (${L.length})</summary>
-    <p class="note" style="margin:6px 0">Ketuk kode untuk membuka grafiknya. Angka = jumlah transaksi pada data grafik. Urut abjad, bukan peringkat atau rekomendasi.</p>
-    <div style="display:flex;flex-wrap:wrap;gap:6px;max-height:210px;overflow:auto">${L.map(k=>`<button type="button" data-pbtgo="${esc(k)}"${k===cur?' aria-current="true"':""} style="min-height:36px;padding:6px 10px;border-radius:10px;border:1px solid ${k===cur?"var(--accent)":"var(--line)"};background:var(--surface);color:var(--fg);font:inherit;font-size:13px;cursor:pointer">${esc(k)} <span class="note">${tr[k].length}</span></button>`).join("")}</div>`;
-  d.addEventListener("click",ev=>{ const b=ev.target.closest("[data-pbtgo]"); if(!b) return; store.set(WP+"cy.sel",b.dataset.pbtgo); renderResults(); });
-  box.appendChild(d); }
 function isIdxU(opt){ return opt.isIdx?null:usd; }
 function fibDraw(ch,el,tz,good,warn,box,U){
   const ORG="#ff9f1c", GRY="#8a93a3", today=(()=>{ const n=new Date(); return new Date(n-n.getTimezoneOffset()*6e4).toISOString().slice(0,10); })();
@@ -1936,7 +1923,7 @@ function renderCycles(box){
   faTxt(); fa.addEventListener("click",()=>{ const all=fds().every(d=>d.open); fds().forEach(d=>d.open=!all); const sb=box.querySelector(".srbox"); if(sb){ sb.classList.toggle("sr-open",!all); store.set(WP+"fold.saran",all?"0":"1"); } setTimeout(faTxt,40); });
   box.addEventListener("toggle",ev=>{ if(ev.target.matches&&ev.target.matches("details[data-fold]")){ faTxt(); if(ev.target.open&&b&&ev.target.querySelector("#cyBreadth")&&window.LightweightCharts) drawBreadth($("cyBreadth"),b); } },true);
   $("cyQ").addEventListener("change",ev=>{ const v=ev.target.value.trim().toUpperCase(); if(CYC.stocks[v]){ store.set(WP+"cy.sel",v); renderResults(); } });
-  let bars=null; const draw=()=>drawChart($("cyChart"),SER.dates,vals,a,isIdx?(a.rawan||[]).filter(r=>(r.why||[]).some(w=>{ const k=testKey(w), t=k&&verdOf(sel,k); return !t||t.verdict!=="acak"; })):null,CYC.future,!isIdx&&usd(1).startsWith("Rp"),{bars,panels:$("cyPanels"),read:$("cyRead"),dkey:sel,isIdx,fibBox:$("fibMode"),pbtBox:$("pbtBox"),tz:isIdx?Object.assign(idxTz(a,sel),{tzp:pastTz(a,SER.dates,vals)}):a});
+  let bars=null; const draw=()=>drawChart($("cyChart"),SER.dates,vals,a,isIdx?(a.rawan||[]).filter(r=>(r.why||[]).some(w=>{ const k=testKey(w), t=k&&verdOf(sel,k); return !t||t.verdict!=="acak"; })):null,CYC.future,!isIdx&&usd(1).startsWith("Rp"),{bars,panels:$("cyPanels"),read:$("cyRead"),dkey:sel,isIdx,fibBox:$("fibMode"),pbtBox:isIdx?null:$("pbtBox"),tz:isIdx?Object.assign(idxTz(a,sel),{tzp:pastTz(a,SER.dates,vals)}):a});
   IL_MODE=false; $("cyChart").addEventListener("fibredraw",()=>draw());
   const tvSym=IS_ID?(isIdx?"IDX:COMPOSITE":"IDX:"+sel):({"S&P 500":"SP:SPX","Nasdaq-100":"NASDAQ:NDX"}[sel]||sel);
   const tvSet=on=>{ $("cyBox").classList.toggle("tv-on",on); $("tvBtn").textContent=on?"📈 Grafik ChartFlow":"📺 TradingView"; $("tvBtn").setAttribute("aria-pressed",on);
