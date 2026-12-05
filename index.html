@@ -2014,14 +2014,14 @@ function saranMarket(opt){
   const html=`<div class="sv"><div class="svh sv-${c}">${SV[c]} ${flag} ${title}</div><p style="margin:4px 0 0">${why}</p>${L.length?`<ul class="sl">${L.map(l=>`<li>${l}</li>`).join("")}</ul>`:""}${foot?`<p class="note" style="margin:6px 0 0">${foot}</p>`:""}</div>${opt&&opt.cyc&&cycleNote()?`<p class="note" style="margin-top:8px">${cycleNote()}</p>`:""}`;
   return {r,html,head:`<div class="sv"><div class="svh sv-${c}">${SV[c]} ${flag} ${title}</div><p style="margin:4px 0 0">${why}</p></div>`};
 }
-const MWHY={value:"harganya murah dibanding laba dan asetnya",growth:"labanya tumbuh cepat",quality:"bisnisnya berkualitas tinggi",qvalue:"bisnisnya berkualitas dengan harga wajar (uji coba)",dividend:"rajin membagi dividen",
+const MWHY={value:"harganya murah dibanding laba dan asetnya",growth:"labanya tumbuh cepat",quality:"bisnisnya berkualitas tinggi",qvalue:"bisnisnya berkualitas dengan harga wajar",dividend:"rajin membagi dividen",
   canslim:"sedang menanjak kuat dengan laba yang bagus",momentum:"termasuk yang paling kencang naiknya beberapa bulan ini",swing:"baru turun tajam dan biasanya memantul"};
 let PLAN_MEMO=null;
 function planFor(t){ if(!CYC||!CYC.watch) return null; if(!PLAN_MEMO||PLAN_MEMO.k!==CYC){ PLAN_MEMO={k:CYC,m:new Map(planList(Object.fromEntries(rows.map(o=>[o.ticker,o]))).list.map(x=>[x.t,x.pl]))}; } return PLAN_MEMO.m.get(t)||null; }
 function saranStock(o){
-  const by={buy:[],hold:[],sell:[]}; M.forEach(m=>{ const st=uv(o,m.id); if(!m.trial&&by[st.s]) by[st.s].push(m); });
+  const by={buy:[],hold:[],sell:[]}; M.forEach(m=>{ const st=uv(o,m.id); if(!isEval(m.id,st.s)&&by[st.s]) by[st.s].push(m); });
   const own=owned(o.ticker), z=nearZones(o.ticker), p=o.price, reg=regime(), pl=planFor(o.ticker), L=[];
-  const nm=a=>a.map(m=>m.name).join(", "), why=a=>{ const w=a.slice(0,2).map(m=>MWHY[m.id]).filter(Boolean); if(!w.length) return ""; const f=w[0][0].toUpperCase()+w[0].slice(1); return w[1]?`${f}, juga ${w[1]}`:f; };
+  const nm=a=>a.map(m=>m.name+(m.trial?" (uji coba)":"")).join(", "), why=a=>{ const w=a.slice(0,2).map(m=>MWHY[m.id]).filter(Boolean); if(!w.length) return ""; const f=w[0][0].toUpperCase()+w[0].slice(1); return w[1]?`${f}, juga ${w[1]}`:f; };
   const sup=z&&z.s, res=z&&z.r;
   const pc=(a,b)=>nf(Math.abs((a/b-1)*100),1)+"%";
   let c,title;
@@ -2066,8 +2066,13 @@ function saranStock(o){
     if(trk.length&&trk.length===by.buy.length) L.push(`⚠️ Penilaian ${esc(nm(trk))} sedang sering salah, jadi jangan terlalu diandalkan.`);
     if(reg.k==="tertekan") L.push(SAFE?"⚠️ Kondisi pasar sedang lesu; risiko penurunan lanjutan lebih besar.":pick(["⚠️ Pasar sedang lesu, jadi jangan beli sekaligus.","⚠️ Pasar lagi turun: cicil saja, jangan langsung semua.","⚠️ Karena pasar lesu, beli sedikit dulu."],o.ticker+"r"));
   } else { c="n"; title=SAFE?"Belum memenuhi syarat metode mana pun.":pick(["Belum menarik. Pantau saja.","Belum ada alasan untuk membeli.","Belum masuk radar. Lewati dulu."],o.ticker);
-    L.push(`🔎 Belum ada satu pun dari 7 cara penilaian utama yang merekomendasikan${M.some(m=>uv(o,m.id).s==="late")?" (sinyal trading cepatnya sudah lewat)":""}.`);
+    L.push(`🔎 Belum ada satu pun dari ${M.length} cara penilaian yang merekomendasikan${M.some(m=>uv(o,m.id).s==="late")?" (sinyal trading cepatnya sudah lewat)":""}.`);
     if(sup&&p) L.push(`📌 ${tip("Lantai harga","support")} terdekat: ${usd(sup.lo)}–${usd(sup.hi)}.`); }
+  { const S=[];
+    if(o.ins) S.push(`👤 ${o.ins.p} orang direksi/komisaris membeli saham ini dengan uang sendiri dalam 90 hari terakhir (total ${usd(o.ins.v)})${o.ins.cl?", beberapa di antaranya dalam 30 hari terakhir":""}.`);
+    const k=o.ks; if(k&&k.df!=null&&Math.abs(k.df)>=KS_TH) S.push(`🌏 Kepemilikan asing ${k.df>0?"naik":"turun"} ${nf(Math.abs(k.df),2)} poin (${esc(ym(k.m))}).`);
+    if(k&&k.di!=null&&Math.abs(k.di)>=KS_TH) S.push(`🏦 Reksa dana, dana pensiun, dan asuransi ${k.di>0?"menambah":"mengurangi"} ${nf(Math.abs(k.di),2)} poin (${esc(ym(k.m))}).`);
+    if(S.length) L.push(`<b>Sinyal tambahan</b> <span class="note">(tidak dihitung sebagai penilaian metode)</span>: ${S.join(" ")}`); }
   if(IS_ID&&o.liq&&o.liq!=="L") L.push(`⚠️ Saham ini ${o.liq==="K"?"kurang ramai":"sepi"} transaksinya: harga gampang digerakkan dan bisa susah dijual cepat.`);
   if(o.dq) L.push(`🧪 Ada angka yang janggal (${esc(o.dq)}), jadi sinyal yang terkait tidak dihitung dulu sampai datanya wajar lagi.`);
   return svBox(c,`<b>${title}</b>`,L,"");
@@ -2077,8 +2082,8 @@ function saranBox(inner,short){
   return `<div class="mcard" style="border-left:4px solid var(--accent);gap:6px;font-size:14px"><h4><span>${SAFE?"💡 Keterangan":"💡 Saran"}</span><span class="note" style="font-weight:400">${SAFE?"informasi edukasi, bukan ajakan membeli atau menjual":"hitungan otomatis, bukan nasihat keuangan pribadi"}</span></h4>${inner}${SAFE?'<p class="note" style="margin:8px 0 0">Hitungan otomatis dari aturan metode publik. Keputusan dan risiko sepenuhnya di tangan Anda.</p>':""}</div>`;
 }
 function candidates(){
-  const r=regime(), inv=["value","growth","quality","dividend"];
-  const allow=r.k==="tertekan"?inv:M.filter(m=>!m.trial).map(m=>m.id).filter(id=>!badTrader().includes(id));
+  const r=regime(), inv=["value","growth","quality","qvalue","dividend"];
+  const allow=r.k==="tertekan"?inv:M.map(m=>m.id).filter(id=>!badTrader().includes(id));
   return filtered().map(o=>({o,b:allow.filter(id=>uv(o,id).s==="buy").length,f:allow.filter(id=>uv(o,id).fresh).length,p:M.filter(m=>mget(o,m.id).p).length}))
     .filter(x=>x.b>0).sort((a,b)=>b.b-a.b||b.p-a.p||(b.o.mcap||0)-(a.o.mcap||0)).slice(0,5);
 }
