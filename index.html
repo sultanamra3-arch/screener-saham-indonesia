@@ -215,6 +215,7 @@ button:hover,select:hover{border-color:var(--accent)}
 button:focus-visible,input:focus-visible,select:focus-visible,tr.row:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 input[type=number],input[type=search],input[type=text]{font:inherit;font-size:14px;color:var(--fg);background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:6px 8px}
 .note{font-size:13px;color:var(--muted)}
+.ipo-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}.ipo-card{margin:0}.ipo-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}.ipo-top h2{font-size:18px;margin-top:4px}.ipo-card .statgrid{margin-top:12px}.ipo-card .rules{margin-top:12px}.ipo-card a{color:var(--accent);font-weight:600;text-decoration:none}.ipo-card a:hover{text-decoration:underline}
 
 .status{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;font-size:14px}
 .status .dot{width:9px;height:9px;border-radius:50%;background:var(--good);display:inline-block;margin-right:6px}
@@ -938,12 +939,14 @@ const M = [
   cols:[["rsi2","RSI(2)"],["sma200","vs SMA200",1],["perf1m","1 bln",1]]},
 ];
 const MID = Object.fromEntries(M.map(m=>[m.id,m]));
-const TABS = [{id:"summary",name:"Ringkasan",k:"Gabungan"},{id:"watch",name:"Sinyal",k:"Aksi hari ini"},{id:"porto",name:"Portofolio",k:"Posisi Anda"},{id:"fibtime",name:"Waktu Fibonacci",k:"Calon lembah"}].concat(M.map((m,i)=>({id:m.id,name:m.name,k:(m.kind==="inv"?"Investor":"Trader")+" · "+(i+1)}))).concat([{id:"cycles",name:"Siklus",k:"Waktu · Fibonacci"},{id:"calc",name:"Kalkulator",k:"Return & risiko"},{id:"divcal",name:"Kalender dividen",k:"Ex-dividen"},{id:"hot",name:"Ramai hari ini",k:"Momentum"},{id:"uji",name:"📏 Hasil uji",k:"Apa yang terbukti"},{id:"screen",name:"Filter sendiri",k:"Aturan Anda"},{id:"pbt",name:"Pullback Tren",k:"Tambahan · BEI"}])
+const TABS = [{id:"summary",name:"Ringkasan",k:"Gabungan"},{id:"watch",name:"Sinyal",k:"Aksi hari ini"},{id:"porto",name:"Portofolio",k:"Posisi Anda"},{id:"fibtime",name:"Waktu Fibonacci",k:"Calon lembah"}].concat(M.map((m,i)=>({id:m.id,name:m.name,k:(m.kind==="inv"?"Investor":"Trader")+" · "+(i+1)}))).concat([{id:"cycles",name:"Siklus",k:"Waktu · Fibonacci"},{id:"calc",name:"Kalkulator",k:"Return & risiko"},{id:"divcal",name:"Kalender dividen",k:"Ex-dividen"},{id:"hot",name:"Ramai hari ini",k:"Momentum"},{id:"ipo",name:"IPO terbaru",k:"Penawaran saham baru"},{id:"uji",name:"📏 Hasil uji",k:"Apa yang terbukti"},{id:"screen",name:"Filter sendiri",k:"Aturan Anda"},{id:"pbt",name:"Pullback Tren",k:"Tambahan · BEI"}])
 const ST = {buy:"Layak beli",hold:"Tahan",sell:"Jual",late:"Terlambat",wait:"Tunggu",na:"Tidak dinilai"};
 const PRI = {buy:0,sell:1,hold:2,late:3,wait:4,na:5};
 const REASON = {stop:"stop loss −7%",be:"kembali ke harga beli",target:"target +20%","8w":"8 minggu selesai",sma5:"di atas SMA5",rank:"keluar 20% teratas"};
 
 let DATA=null, rows=[];
+let IPO=null, IPO_P=null;
+function loadIpo(){ if(IPO_P) return IPO_P; IPO_P=fetch("data/ipo.json",{cache:"no-cache"}).then(r=>r.ok?r.json():{}).then(j=>{ IPO=j||{}; }).catch(()=>{ IPO={items:[]}; }); return IPO_P; }
 let DET=null, DET_P=null;
 const detNeed=()=>!!(DATA&&DATA.hasDetail&&!DET);
 function mergeDet(){ if(!DET) return;
@@ -1077,6 +1080,7 @@ function tabCount(t,list){
     else if(t.id==="fibtime") { if(CYC&&CYC.stocks){ const n=ftList(ftState()).res.length; c=`<b>${n}</b> dekat garis`; } else { c="Calon lembah"; if(!CYC&&!CYC_ERR&&!window.__ftL){ window.__ftL=1; loadCycles().then(()=>{ if(CYC) renderTabs(); }); } } }
     else if(t.id==="screen") c=`<b>${fstate().cur.length}</b> aturan · ${fstate().saved.length} favorit`;
     else if(t.id==="divcal") { const td=(DATA&&DATA.priceDate)||""; const n=list.filter(o=>o.dv&&o.dv.ex>=td&&o.dv.ex<=new Date(new Date(td).getTime()+14*864e5).toISOString().slice(0,10)).length; c=`<b>${n}</b> dalam 2 minggu`; }
+    else if(t.id==="ipo") { c=IPO&&IPO.items?`<b>${IPO.items.length}</b> terbaru`:`Penawaran baru`; if(!IPO&&!IPO_P) loadIpo().then(()=>{ if(tab==="ipo") renderTabs(); }); }
     else if(t.id==="porto") { const P=porto(); if(!P.open.length) c="Catat & pantau"; else { const nd=P.open.filter(ps=>posEval(ps).acts.some(a=>a.lv<=1)).length; c=`<b>${P.open.length}</b> posisi${nd?` · ⚠ ${nd} perlu tindakan`:""}`; } }
     else if(t.id==="watch") { const na=porto().open.length?sigActs().length:0, nb=sigBuyNew(); c=`<b>${nb}</b> sinyal baru${na?` · ⚠ ${na} perlu tindakan`:""}`; }
     else if(t.id==="pbt") { c=PBT&&PBT.date?(PBT.mkt&&PBT.mkt.ok?`<b>${(PBT.now||[]).length}</b> sinyal`:"⏸️ ditunda"):"Khusus BEI"; if(IS_ID&&!PBT_P) loadPbt().then(()=>{ if(PBT&&PBT.date) renderTabs(); }); }
@@ -2931,7 +2935,7 @@ function addToPorto(st){ store.set(WP+"porto.pre",JSON.stringify({code:st.code,p
 // ---------- navigasi v2 ----------
 const CF_ICO=(function(){ var l=document.querySelector("img.logo"), s=l?l.getAttribute("src"):"icons/icon-192.png"; return s.replace(/icon-192\.png.*$/,"")+"ui/"; })(); const UI=(n,c)=>`<img class="${c||"uic"}" src="${CF_ICO}${n}.webp" alt="" decoding="async">`; const MICO={momentum:"momentum",canslim:"canslim",dividend:"dividend",pbt:"pbt",swing:"swing",value:"value",growth:"growth",quality:"quality",qvalue:"qvalue",screen:"screen",uji:"uji",cycles:"cycles",calc:"calc",hot:"hot",fibtime:"fibtime",divcal:"dividend",lamp:"lamp",mom90:"momentum"}; const GROUPS=[{id:"home",ic:UI("nav-home"),name:"Beranda",tabs:["summary"]},
   {id:"saham",ic:UI("nav-saham"),name:"Saham",tabs:["momentum","dividend","canslim","swing","value","growth","quality","qvalue"].filter(id=>MID[id]).concat(M.map(m=>m.id).filter(id=>!["momentum","dividend","canslim","swing","value","growth","quality","qvalue"].includes(id)),IS_ID?["pbt"]:[],["screen","uji"])},
-  {id:"watch",ic:UI("nav-sinyal"),name:"Sinyal",tabs:["watch"]},{id:"porto",ic:UI("nav-porto"),name:"Portofolio",tabs:["porto"]},{id:"alat",ic:UI("nav-alat"),name:"Alat",tabs:["cycles","fibtime","calc","hot","divcal"]}];
+  {id:"watch",ic:UI("nav-sinyal"),name:"Sinyal",tabs:["watch"]},{id:"porto",ic:UI("nav-porto"),name:"Portofolio",tabs:["porto"]},{id:"alat",ic:UI("nav-alat"),name:"Alat",tabs:["cycles","fibtime","calc","hot","divcal","ipo"]}];
 const groupOf=t=>GROUPS.find(g=>g.tabs.includes(t))||GROUPS[0];
 function renderSide(g,nd){
   const sn=$("sidenav"); if(!sn||!matchMedia("(min-width:1100px)").matches) return;
@@ -3315,7 +3319,7 @@ function cardify(root){
 function renderResults(){
   const box=$("results");
   if(!DATA){ box.innerHTML=`<div class="tablebox"><div class="empty">Belum ada data. Setelah workflow selesai, tabel saham muncul di sini.</div></div>`; return; }
-  if(tab==="summary") renderSummary(box); else if(tab==="hot") renderHot(box); else if(tab==="uji") renderUji(box); else if(tab==="cycles") renderCycles(box); else if(tab==="watch") renderWatch(box); else if(tab==="pbt") renderPbt(box); else if(tab==="calc") renderCalc(box); else if(tab==="divcal") renderDivcal(box); else if(tab==="porto") renderPorto(box); else if(tab==="screen") renderScreen(box); else if(tab==="fibtime") renderFibTime(box); else renderMethod(box,MID[tab]);
+  if(tab==="summary") renderSummary(box); else if(tab==="hot") renderHot(box); else if(tab==="ipo") renderIpo(box); else if(tab==="uji") renderUji(box); else if(tab==="cycles") renderCycles(box); else if(tab==="watch") renderWatch(box); else if(tab==="pbt") renderPbt(box); else if(tab==="calc") renderCalc(box); else if(tab==="divcal") renderDivcal(box); else if(tab==="porto") renderPorto(box); else if(tab==="screen") renderScreen(box); else if(tab==="fibtime") renderFibTime(box); else renderMethod(box,MID[tab]);
   renderDrawer(box);
 }
 function renderAll(){ renderStatus(); renderTabs(); renderRail(); renderResults(); }
@@ -3403,6 +3407,13 @@ function renderHot(box){
       7, head+`<th class="num">Jarak ke resistance</th>`)+
     tbl("🚀 Naik terbesar","10 kenaikan terbesar dari penutupan kemarin.",H.up.length?H.up.map(o=>row(o)).join(""):empty(6,"Belum ada saham yang naik."))+
     tbl("🔻 Turun terbesar","10 penurunan terbesar. Berguna untuk mengecek saham di portofolio atau watchlist Anda.",H.down.length?H.down.map(o=>row(o)).join(""):empty(6,"Belum ada saham yang turun."));
+}
+function renderIpo(box){
+  if(!IPO){ box.innerHTML=`<div class="tablebox"><div class="empty">Memuat data IPO…</div></div>`; loadIpo().then(()=>{ if(tab==="ipo") renderResults(); }); return; }
+  const items=IPO.items||[], rup=v=>v==null?"–":"Rp"+nf(v,0), lots=v=>v==null?"–":nf(v/100,0)+" lot", proceeds=v=>v==null?"–":rup(v);
+  box.innerHTML=`<div class="mcard" style="border-left:4px solid var(--accent);margin-bottom:12px"><b>IPO terbaru BEI</b><p class="note">Data diperbarui ${esc(IPO.updatedAt||"–")}. Gunakan halaman ini sebagai pengingat untuk membuka prospektus resmi, bukan sebagai rekomendasi beli.</p></div>`+
+    (items.length?`<div class="ipo-grid">${items.map(x=>`<article class="mcard ipo-card"><div class="ipo-top"><div><span class="tk">${esc(x.code)}</span><h2>${esc(x.name)}</h2></div><span class="st ${x.status==="ongoing"?"buy":"hold"}">${esc(x.statusLabel)}</span></div><p class="note">${esc(x.sector)}</p><div class="statgrid"><div>Harga IPO<b>${rup(x.price)}</b><span class="note">Rentang ${esc(x.priceRange||"–")}</span></div><div>Saham ditawarkan<b>${lots(x.shares)}</b></div><div>Dana dihimpun<b>${proceeds(x.proceeds)}</b></div><div>Listing<b>${esc(x.listing||"–")}</b></div></div><div class="rules"><p><b>Jadwal penawaran:</b> ${esc(x.offering||"–")}</p><p><b>Bookbuilding:</b> ${esc(x.bookbuilding||"–")}</p><p><b>Waran:</b> ${esc(x.warrants||"–")}</p></div><p><a href="${esc(x.url)}" target="_blank" rel="noopener">Buka prospektus / e-IPO ↗</a></p></article>`).join("")}</div>`:`<div class="tablebox"><div class="empty">Belum ada data IPO.</div></div>`)+
+    `<p class="note" style="margin-top:10px">Sumber: <a href="${esc(IPO.source||"https://e-ipo.co.id/id/ipo/index")}" target="_blank" rel="noopener">e-IPO Indonesia</a>. Harga dan jadwal dapat berubah; cek kembali prospektus sebelum memesan.</p>`;
 }
 // ---------- harga otomatis tanpa refresh ----------
 const AUTO={ v:null, last:0, busy:false };

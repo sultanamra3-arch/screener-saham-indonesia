@@ -1,0 +1,38 @@
+{
+  "updatedAt": "2026-12-09",
+  "source": "https://e-ipo.co.id/id/ipo/index",
+  "items": [
+    {
+      "code": "ANDA",
+      "name": "PT Andalan Artha Primanusa Tbk",
+      "sector": "Aktivitas penunjang pertambangan dan penggalian",
+      "status": "ongoing",
+      "statusLabel": "Sedang penawaran",
+      "bookbuilding": "24–27 Nov 2026",
+      "offering": "8–11 Des 2026",
+      "listing": "15 Des 2026",
+      "price": 189,
+      "priceRange": "Rp158–189",
+      "shares": 1676000000,
+      "proceeds": 316764000000,
+      "warrants": "1 waran untuk setiap 7 saham; harga pelaksanaan Rp695",
+      "url": "https://e-ipo.co.id/id/pipeline/get-additional-info?id=356"
+    },
+    {
+      "code": "BUAT",
+      "name": "PT Bumi Atsiri Prima Tbk",
+      "sector": "Consumer non-cyclicals · minyak atsiri",
+      "status": "listed",
+      "statusLabel": "Listing hari ini",
+      "bookbuilding": "23–25 Nov 2026",
+      "offering": "1–7 Des 2026",
+      "listing": "9 Des 2026",
+      "price": 168,
+      "priceRange": "Rp135–190",
+      "shares": 534000000,
+      "proceeds": 89712000000,
+      "warrants": "Tidak disebutkan dalam prospektus ringkas",
+      "url": "https://e-ipo.co.id/id/pipeline/get-propectus-file?id=357&type="
+    }
+  ]
+}
