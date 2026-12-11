@@ -77,7 +77,7 @@ function prune(array &$db): void {
     // kode dicabut/habis lebih dari 90 hari: hapus beserta data akunnya
     foreach ($db['codes'] as $c => $v) {
         $end = $v['status'] === 'revoked' ? ($v['revoked'] ?? $v['exp']) : $v['exp'];
-        if ($end < $t - 90 * 86400) { @unlink(user_file($c)); unset($db['codes'][$c]); }
+        if ($end < $t - 90 * 86400) { @unlink(user_file($c)); unset($db['codes'][$c], $db['inbox'][$c], $db['inboxSeq'][$c]); }
     }
 }
 
@@ -116,4 +116,19 @@ function tg(string $method, array $params): ?array {
 function link_tok(string $code): string { return substr(hash_hmac('sha256', $code, CF_SALT . ':tglink'), 0, 24); }
 function money_fmt(float $v, string $m): string { return $m === 'id' ? 'Rp' . number_format($v, 0, ',', '.') : '$' . number_format($v, 2, ',', '.'); }
 const CF_ALARM_MAX = 30;
+
+// ---- notifikasi APK (APK 2.4+): kotak masuk per akun, diambil aplikasi tiap ±15 menit lewat inbox.php
+const CF_APP_ACTIVE = 3 * 86400;   // aplikasi dianggap aktif bila memeriksa kotak masuk dalam 3 hari terakhir
+const CF_INBOX_MAX = 30;
+const CF_INBOX_DAYS = 7;
+function app_active(array $c): bool { return !empty($c['app']) && $c['app'] > now() - CF_APP_ACTIVE; }
+/** Taruh satu notifikasi di kotak masuk akun. $k: alarm|porto. $url: halaman yang dibuka saat notifikasi diketuk. */
+function inbox_add(array &$db, string $code, string $k, string $title, string $text, string $url): void {
+    $n = (int)($db['inboxSeq'][$code] ?? 0) + 1;
+    $db['inboxSeq'][$code] = $n;
+    $t = now();
+    $list = array_values(array_filter($db['inbox'][$code] ?? [], function ($x) use ($t) { return $x['at'] > $t - CF_INBOX_DAYS * 86400; }));
+    $list[] = ['n' => $n, 'at' => $t, 'k' => $k, 'title' => $title, 'text' => $text, 'url' => $url];
+    $db['inbox'][$code] = array_slice($list, -CF_INBOX_MAX);
+}
 function h(string $s): string { return htmlspecialchars($s, ENT_QUOTES, 'UTF-8'); }

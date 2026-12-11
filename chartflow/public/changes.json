@@ -1,5 +1,10 @@
 [
  {
+  "d": "2026-12-11",
+  "t": "📱 Notifikasi HP di aplikasi Android",
+  "x": "Aplikasi ChartFlow 2.4 kini menampilkan alarm harga dan peringatan portofolio sebagai notifikasi HP (diperiksa kira-kira tiap 15 menit), tanpa harus menghubungkan Telegram."
+ },
+ {
   "d": "2026-12-05",
   "t": "💡 Keterangan saham kini memakai 8 metode",
   "x": "Quality Value (uji coba) kini ikut dihitung di keterangan tiap saham, dan pembelian direksi (AS) serta perubahan kepemilikan asing (KSEI) tampil sebagai sinyal tambahan yang tidak dihitung sebagai penilaian metode."

@@ -1,5 +1,6 @@
 <?php
-// Dipanggil GitHub Actions setelah data pasar dikirim: periksa alarm harga semua akun, kirim Telegram, matikan alarm yang berbunyi.
+// Dipanggil GitHub Actions setelah data pasar dikirim: periksa alarm harga semua akun, kirim Telegram dan/atau
+// taruh di kotak masuk notifikasi APK (inbox.php), matikan alarm yang berbunyi.
 require __DIR__ . '/lib.php';
 if (!hash_equals(CF_HOOK_SECRET, (string)($_POST['k'] ?? ''))) { http_response_code(403); exit; }
 $m = ($_POST['m'] ?? '') === 'us' ? 'us' : 'id';
@@ -19,16 +20,18 @@ $hl = function (string $t) use ($base, $day, &$px) {   // harga tertinggi/terend
     return isset($px[$t]) ? [$px[$t], $px[$t]] : null;
 };
 [$fh, $db] = db_open();
-$sent = 0; $hits = 0; $now = now();
+$sent = 0; $hits = 0; $app = 0; $now = now();
+$MK = $m === 'id' ? 'BEI' : 'AS';
 foreach ($db['alarms'] ?? [] as $code => $list) {
     $c = $db['codes'][$code] ?? null;
     if (!$c || ($c['status'] ?? '') !== 'active' || ($c['exp'] ?? 0) < $now) continue;
+    $toApp = app_active($c); $toTg = !empty($c['tg']);
     $keep = []; $msg = []; $fire = [];
     foreach ($list as $a) {
         if ($a['m'] !== $m) { $keep[] = $a; continue; }
         $r = $hl($a['t']);
         $hit = $r && ($a['op'] === 'le' ? $r[1] <= $a['p'] : $r[0] >= $a['p']);
-        if (!$hit || empty($c['tg'])) { $keep[] = $a; continue; }
+        if (!$hit || (!$toTg && !$toApp)) { $keep[] = $a; continue; }
         $hits++;
         $cur = $px[$a['t']] ?? null;
         $msg[] = '<b>' . h($a['t']) . '</b> ' . ($a['op'] === 'le' ? 'turun ke ≤ ' : 'naik ke ≥ ') . money_fmt($a['p'], $m)
@@ -37,15 +40,26 @@ foreach ($db['alarms'] ?? [] as $code => $list) {
         $fire[] = $a + ['cur' => $cur];
     }
     if ($msg) {
-        $r = tg('sendMessage', ['chat_id' => $c['tg'], 'parse_mode' => 'HTML', 'disable_web_page_preview' => true,
+        $okApp = false;
+        if ($toApp) {   // satu notifikasi HP per alarm, teks polos
+            foreach ($fire as $a) {
+                $r = $hl($a['t']);
+                inbox_add($db, $code, 'alarm', '🔔 ' . $a['t'] . ($a['op'] === 'le' ? ' turun ke ≤ ' : ' naik ke ≥ ') . money_fmt($a['p'], $m),
+                    ($a['op'] === 'le' ? 'Terendah hari ini ' . money_fmt($r[1], $m) : 'Tertinggi hari ini ' . money_fmt($r[0], $m))
+                    . ($a['cur'] ? ', terakhir ' . money_fmt($a['cur'], $m) : '') . ' (' . $MK . ').' . ($a['note'] ? ' Catatan: ' . $a['note'] . '.' : '')
+                    . ' Alarm sudah dimatikan. Harga dari pembaruan data terakhir, bukan real-time.', '/app/' . $m . '/');
+            }
+            $okApp = true; $app++;
+        }
+        $r = !$toTg ? null : tg('sendMessage', ['chat_id' => $c['tg'], 'parse_mode' => 'HTML', 'disable_web_page_preview' => true,
             'text' => "🔔 <b>Alarm harga ChartFlow</b> (" . ($m === 'id' ? 'BEI' : 'AS') . ")\n\n" . implode("\n\n", $msg) . "\n\nAlarm ini sudah dimatikan. Pasang lagi di https://chartflow.my.id bila perlu.\n<i>Harga dari pembaruan data terakhir, bukan real-time.</i>"]);
-        if (!empty($r['ok'])) {
-            $sent++;
+        if (!empty($r['ok'])) $sent++;
+        elseif ($toTg && ($r['error_code'] ?? 0) === 403) unset($db['codes'][$code]['tg']); // bot diblokir pengguna
+        if (!empty($r['ok']) || $okApp) {
             foreach ($fire as $a) $db['afired'][$code][] = ['t' => $a['t'], 'm' => $m, 'op' => $a['op'], 'p' => $a['p'], 'at' => $now, 'cur' => $a['cur']];
             $db['afired'][$code] = array_slice($db['afired'][$code], -20);
         } else {
             foreach ($fire as $a) { unset($a['cur']); $keep[] = $a; }   // gagal terkirim: coba lagi pada pembaruan berikutnya
-            if (($r['error_code'] ?? 0) === 403) unset($db['codes'][$code]['tg']); // bot diblokir pengguna
         }
     }
     if ($keep) $db['alarms'][$code] = $keep; else unset($db['alarms'][$code]);
@@ -65,12 +79,13 @@ $closes = function (string $t, string $since) use ($base) {
 $pkey = ($m === 'id' ? 'si' : 'ss') . '.porto';
 $psent = 0;
 foreach ($db['codes'] as $code => $c) {
-    if (empty($c['tg']) || ($c['status'] ?? '') !== 'active' || ($c['exp'] ?? 0) < $now) continue;
+    $toApp = app_active($c); $toTg = !empty($c['tg']);
+    if ((!$toTg && !$toApp) || ($c['status'] ?? '') !== 'active' || ($c['exp'] ?? 0) < $now) continue;
     $uf = json_decode((string)@file_get_contents(user_file($code)), true) ?: [];
     $P = json_decode((string)($uf['data'][$pkey] ?? ''), true);
     $open = $P['open'] ?? [];
     $seen = $db['pnot'][$code][$m] ?? [];
-    $keepSeen = []; $lines = [];
+    $keepSeen = []; $lines = []; $plain = [];
     foreach ($open as $ps) {
         $t = (string)($ps['code'] ?? ''); $o = $byT[$t] ?? null; $id = (string)($ps['id'] ?? '');
         if (!$o || empty($o['price']) || $id === '') continue;
@@ -109,15 +124,22 @@ foreach ($db['codes'] as $code => $c) {
         $new = array_diff($keys, $seen[$id] ?? []);
         if (!$new) continue;
         $pl = $buy > 0 ? ($p / $buy - 1) * 100 : 0;
+        $plain[] = ['t' => $t, 'head' => money_fmt($p, $m) . ' (' . ($pl >= 0 ? '+' : '') . number_format($pl, 1, ',', '.') . '% dari harga beli)',
+            'ev' => array_map(function ($k) use ($ev) { return $ev[$k]; }, array_values($new))];
         $lines[] = '<b>' . h($t) . '</b> ' . money_fmt($p, $m) . ' (' . ($pl >= 0 ? '+' : '') . number_format($pl, 1, ',', '.') . '% dari harga beli)' . "\n" . implode("\n", array_map(function ($k) use ($ev) { return h($ev[$k]); }, $new));
     }
     if ($lines) {
-        $r = tg('sendMessage', ['chat_id' => $c['tg'], 'parse_mode' => 'HTML', 'disable_web_page_preview' => true,
+        if ($toApp) {
+            foreach ($plain as $x) inbox_add($db, $code, 'porto', '💼 ' . $x['t'] . ' · ' . $x['head'],
+                implode("\n", $x['ev']) . "\nInformasi otomatis dari aturan metode Anda, bukan ajakan membeli atau menjual.", '/app/' . $m . '/#porto');
+            $app++;
+        }
+        $r = !$toTg ? null : tg('sendMessage', ['chat_id' => $c['tg'], 'parse_mode' => 'HTML', 'disable_web_page_preview' => true,
             'text' => "💼 <b>Portofolio ChartFlow</b> (" . ($m === 'id' ? 'BEI' : 'AS') . ")\n\n" . implode("\n\n", $lines) . "\n\n<i>Informasi otomatis dari aturan metode yang Anda pilih, bukan ajakan membeli atau menjual. Keputusan sepenuhnya di tangan Anda. Peringatan yang sama tidak dikirim ulang.</i>"]);
-        if (empty($r['ok'])) continue;   // gagal: coba lagi pada pembaruan berikutnya
-        $psent++;
+        if (!empty($r['ok'])) $psent++;
+        elseif (!$toApp) continue;   // gagal dan tidak ada aplikasi: coba lagi pada pembaruan berikutnya
     }
     $db['pnot'][$code][$m] = $keepSeen;
 }
 db_save($fh, $db);
-json_out(['ok' => true, 'm' => $m, 'date' => $day, 'hits' => $hits, 'sent' => $sent, 'porto' => $psent]);
+json_out(['ok' => true, 'm' => $m, 'date' => $day, 'hits' => $hits, 'sent' => $sent, 'porto' => $psent, 'app' => $app]);

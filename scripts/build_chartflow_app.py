@@ -162,6 +162,7 @@ ALARM_CSS = """
 """
 ALARM_JS = r"""<dialog id="cfAl"><div class="b">
   <div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:17px" id="alT">🔔 Alarm harga</b><button type="button" onclick="this.closest('dialog').close()" aria-label="Tutup">✕</button></div>
+  <div id="alHp"></div>
   <div id="alTg"></div>
   <div id="alForm"><div class="g">
     <label>Kode saham<input id="alCode" autocomplete="off" style="text-transform:uppercase"></label>
@@ -185,8 +186,9 @@ ALARM_JS = r"""<dialog id="cfAl"><div class="b">
   function api(body){ return fetch("/api/alarm.php",body?{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{credentials:"same-origin"}).then(function(r){ return r.json(); }); }
   function paint(){
     if(!ST) return; var t=$("alCode").value.trim().toUpperCase();
+    paintHp(); var hpOn=HP()==="on";
     $("alTg").innerHTML=ST.linked?'<div class="tgbox" style="background:var(--good-soft);color:var(--good)">✅ Telegram terhubung. Alarm harga dan peringatan portofolio (stop, target, sinyal jual) dikirim ke Telegram Anda. <a href="#" id="alUn" style="color:inherit">Putuskan</a></div>'
-      :'<div class="tgbox" style="background:var(--warn-soft);color:var(--warn)"><b>Hubungkan Telegram dulu</b> supaya alarm bisa dikirim.<br>'+(ST.link?'<a class="primary" href="'+ST.link+'" target="_blank" rel="noopener" style="display:inline-block;margin-top:8px;padding:7px 12px;border-radius:10px;text-decoration:none;background:var(--accent);color:var(--accent-ink);font-weight:700">📲 Hubungkan Telegram</a> <a href="#" id="alRe" style="color:inherit;margin-left:6px">Sudah, cek lagi</a><br><span style="font-weight:400">Telegram terbuka → tekan <b>Mulai/Start</b>.</span>':"Bot belum siap; coba lagi nanti.")+'</div>';
+      :'<div class="tgbox" style="background:var(--'+(hpOn?'sunk);color:var(--fg)':'warn-soft);color:var(--warn)')+'">'+(hpOn?'<b>Telegram (opsional)</b>: hubungkan bila ingin pesan juga masuk ke Telegram.<br>':'<b>Hubungkan Telegram dulu</b> supaya alarm bisa dikirim'+(window.ChartFlowApp?', atau nyalakan notifikasi HP di atas.':'. Di Android, aplikasi ChartFlow juga bisa mengirim notifikasi langsung ke HP.')+'<br>')+(ST.link?'<a class="primary" href="'+ST.link+'" target="_blank" rel="noopener" style="display:inline-block;margin-top:8px;padding:7px 12px;border-radius:10px;text-decoration:none;background:var(--accent);color:var(--accent-ink);font-weight:700">📲 Hubungkan Telegram</a> <a href="#" id="alRe" style="color:inherit;margin-left:6px">Sudah, cek lagi</a><br><span style="font-weight:400">Telegram terbuka → tekan <b>Mulai/Start</b>.</span>':"Bot belum siap; coba lagi nanti.")+'</div>';
     var L=ST.alarms||[];
     $("alCnt").textContent="("+L.length+" dari "+ST.max+")";
     $("alList").innerHTML=L.length?L.map(function(a){ return '<div class="al'+(a.t===t?" me":"")+'"><span>'+esc(a.t)+' '+(a.op==="le"?"≤":"≥")+' '+fmt(a.p,a.m)+' <span class="note">'+(a.m==="us"?"AS":"BEI")+(a.note?" · "+esc(a.note):"")+'</span></span><button type="button" data-del="'+a.id+'" aria-label="Hapus">✕</button></div>'; }).join(""):'<p class="note" style="margin:4px 0">Belum ada alarm.</p>';
@@ -195,6 +197,20 @@ ALARM_JS = r"""<dialog id="cfAl"><div class="b">
     var u=$("alUn"); if(u) u.onclick=function(e){ e.preventDefault(); api({unlink:1}).then(function(j){ if(j.ok){ ST=j; paint(); } }); };
     var r=$("alRe"); if(r) r.onclick=function(e){ e.preventDefault(); load(); };
   }
+  // ---- notifikasi HP (APK ChartFlow 2.4+): jembatan ChartFlowApp.notif*
+  function HP(){ try{ return window.ChartFlowApp&&ChartFlowApp.notif?ChartFlowApp.notif():""; }catch(e){ return ""; } }
+  function paintHp(){
+    var st=HP(), el=$("alHp"); if(!st){ el.innerHTML=""; return; }
+    var a='style="color:inherit;font-weight:700"';
+    el.innerHTML=st==="on"?'<div class="tgbox" style="background:var(--good-soft);color:var(--good)">📱 <b>Notifikasi HP menyala.</b> Alarm harga dan peringatan portofolio muncul di notifikasi HP ini (dicek tiap ±15 menit). <a href="#" id="hpOff" '+a+'>Matikan</a></div>'
+      :st==="blocked"?'<div class="tgbox" style="background:var(--warn-soft);color:var(--warn)">📱 Notifikasi ChartFlow diblokir di Setelan Android. <a href="#" id="hpSet" '+a+'>Buka Setelan</a></div>'
+      :'<div class="tgbox" style="background:var(--sunk);color:var(--fg)">📱 <a href="#" id="hpOn" '+a+'>Nyalakan notifikasi HP</a> supaya alarm harga dan peringatan portofolio muncul di HP ini.</div>';
+    var x;
+    if((x=$("hpOn"))) x.onclick=function(e){ e.preventDefault(); ChartFlowApp.notifNyala(); };
+    if((x=$("hpOff"))) x.onclick=function(e){ e.preventDefault(); ChartFlowApp.notifMati(); };
+    if((x=$("hpSet"))) x.onclick=function(e){ e.preventDefault(); ChartFlowApp.notifSetelan(); };
+  }
+  window.CF_NOTIF_UBAH=function(){ if(D.open){ if(ST) paint(); else paintHp(); } };
   function load(){ return api().then(function(j){ if(j.ok){ ST=j; paint(); } else $("alMsg").textContent=j.msg||"Gagal memuat."; }).catch(function(){ $("alMsg").textContent="Offline."; }); }
   $("alList").addEventListener("click",function(e){ var b=e.target.closest("[data-del]"); if(!b) return; api({del:b.dataset.del}).then(function(j){ if(j.ok){ ST=j; paint(); } }); });
   $("alCode").addEventListener("input",paint);
@@ -205,7 +221,7 @@ ALARM_JS = r"""<dialog id="cfAl"><div class="b">
     if(cur&&t===cur.t&&cur.price){ if(op==="le"&&p>=cur.price){ m.textContent="Harga sekarang "+fmt(cur.price)+" sudah di bawah/sama dengan itu. Pilih harga lebih rendah atau ganti ke “naik ke ≥”."; return; }
       if(op==="ge"&&p<=cur.price){ m.textContent="Harga sekarang "+fmt(cur.price)+" sudah di atas/sama dengan itu."; return; } }
     m.textContent="Menyimpan…";
-    api({add:{m:M,t:t,op:op,p:p,note:$("alNote").value}}).then(function(j){ if(j.ok){ ST=j; paint(); m.textContent="✅ Alarm terpasang."+(j.linked?"":" Hubungkan Telegram supaya terkirim."); $("alNote").value=""; } else m.textContent=j.msg||"Gagal."; });
+    api({add:{m:M,t:t,op:op,p:p,note:$("alNote").value}}).then(function(j){ if(j.ok){ ST=j; paint(); m.textContent="✅ Alarm terpasang."+(j.linked||HP()==="on"?"":" Hubungkan Telegram atau nyalakan notifikasi HP supaya terkirim."); $("alNote").value=""; } else m.textContent=j.msg||"Gagal."; });
   });
   window.CF_ALARM_OPEN=function(t,p,price){
     cur=t?{t:t,price:price?+price:null}:null;

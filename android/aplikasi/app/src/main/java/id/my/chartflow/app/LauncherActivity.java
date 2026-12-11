@@ -5,6 +5,7 @@ import android.app.AlertDialog;
 import android.app.DownloadManager;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
 import android.graphics.Bitmap;
 import android.net.ConnectivityManager;
@@ -58,8 +59,9 @@ public class LauncherActivity extends Activity {
 
     static final String AWAL = "https://chartflow.my.id/app/id/";
     static final String DOMAIN = "chartflow.my.id";
-    static final String VERSI = "2.3";
+    static final String VERSI = "2.4";
     static final int MINTA_BERKAS = 1;
+    static final int MINTA_NOTIF = 2;
 
     WebView web;
     ProgressBar bar;
@@ -155,6 +157,7 @@ public class LauncherActivity extends Activity {
         }
         tampilkanGalatLama();
         pantauInternet();
+        Notifikasi.jadwalkan(this, true); // APK 2.4: periksa kotak masuk notifikasi (bila dinyalakan)
     }
 
     /** Saat internet kembali dan layar "Sinyal terputus" tampil → buka lagi halaman yang gagal. */
@@ -226,6 +229,11 @@ public class LauncherActivity extends Activity {
         @Override
         public void onPageFinished(WebView v, String url) {
             if (url != null && url.startsWith("http")) tutupPembuka();
+            // APK 2.4: tawarkan notifikasi sekali, setelah pengguna masuk dan halaman aplikasi terbuka
+            if (url != null && url.contains(DOMAIN + "/app/") && !Notifikasi.pref(LauncherActivity.this).getBoolean(Notifikasi.K_DITANYA, false)) {
+                Notifikasi.pref(LauncherActivity.this).edit().putBoolean(Notifikasi.K_DITANYA, true).apply();
+                v.postDelayed(LauncherActivity.this::mintaNotif, 2500);
+            }
             v.evaluateJavascript(SISIP_CETAK + SISIP_BAGIKAN, null);
             bar.setVisibility(View.GONE);
             CookieManager.getInstance().flush();
@@ -409,6 +417,77 @@ public class LauncherActivity extends Activity {
         public String versi() {
             return VERSI;
         }
+
+        // ---- APK 2.4: notifikasi HP (dipakai menu Alarm di halaman) ----
+        /** "on" | "off" | "blocked" */
+        @JavascriptInterface
+        public String notif() {
+            return Notifikasi.status(LauncherActivity.this);
+        }
+
+        @JavascriptInterface
+        public void notifNyala() {
+            runOnUiThread(LauncherActivity.this::mintaNotif);
+        }
+
+        @JavascriptInterface
+        public void notifMati() {
+            runOnUiThread(() -> { Notifikasi.matikan(LauncherActivity.this); kabariHalaman(); });
+        }
+
+        /** Buka Setelan notifikasi Android untuk ChartFlow (bila izin pernah ditolak). */
+        @JavascriptInterface
+        public void notifSetelan() {
+            runOnUiThread(LauncherActivity.this::bukaSetelanNotif);
+        }
+    }
+
+    /** Nyalakan notifikasi; di Android 13+ minta izin dulu. */
+    void mintaNotif() {
+        if (Build.VERSION.SDK_INT >= 33 && !Notifikasi.izinAda(this)) {
+            if (shouldShowRequestPermissionRationale(android.Manifest.permission.POST_NOTIFICATIONS)
+                    || !Notifikasi.pref(this).getBoolean("pernahMinta", false)) {
+                Notifikasi.pref(this).edit().putBoolean("pernahMinta", true).apply();
+                requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, MINTA_NOTIF);
+            } else {
+                bukaSetelanNotif(); // sudah ditolak permanen: hanya bisa lewat Setelan
+            }
+            return;
+        }
+        Notifikasi.nyalakan(this);
+        if (!"on".equals(Notifikasi.status(this))) bukaSetelanNotif(); // notifikasi aplikasi dimatikan di Setelan
+        kabariHalaman();
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int kode, String[] izin, int[] hasil) {
+        super.onRequestPermissionsResult(kode, izin, hasil);
+        if (kode != MINTA_NOTIF) return;
+        if (hasil.length > 0 && hasil[0] == PackageManager.PERMISSION_GRANTED) {
+            Notifikasi.nyalakan(this);
+            Toast.makeText(this, "Notifikasi alarm & portofolio dinyalakan", Toast.LENGTH_SHORT).show();
+        }
+        kabariHalaman();
+    }
+
+    void bukaSetelanNotif() {
+        try {
+            Intent i;
+            if (Build.VERSION.SDK_INT >= 26) {
+                i = new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                        .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getPackageName());
+            } else {
+                i = new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()));
+            }
+            startActivity(i);
+            Toast.makeText(this, "Nyalakan notifikasi ChartFlow di sini", Toast.LENGTH_LONG).show();
+        } catch (Exception ignored) {
+        }
+    }
+
+    /** Beri tahu halaman bahwa status notifikasi berubah (menu Alarm memperbarui tombolnya). */
+    void kabariHalaman() {
+        if (web != null) web.evaluateJavascript("window.CF_NOTIF_UBAH&&window.CF_NOTIF_UBAH('" + Notifikasi.status(this) + "')", null);
     }
 
     static String namaAman(String n) {
@@ -491,6 +570,7 @@ public class LauncherActivity extends Activity {
     protected void onResume() {
         super.onResume();
         if (web != null) web.onResume();
+        kabariHalaman(); // mis. kembali dari Setelan notifikasi
     }
 
     @Override

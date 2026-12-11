@@ -14,6 +14,7 @@ Ciri:
 - APK 2.1 (versionCode 2): layar pembuka Android 12+ memakai kepala Flo (`values-v31/tema.xml`, `drawable/flo_splash.xml`), lalu layar pembuka Flo melambai + "ChartFlow" + garis memuat sampai halaman pertama selesai (minimal 1,4 detik, paling lama 12 detik).
 - APK 2.2 (versionCode 3): gambar Flo dari kit desain "CHARTFLOW APP — COMPLETE DESIGN ASSET & MASKOT KIT" (lebih tajam).
 - APK 2.3 (versionCode 4): ikon aplikasi logo baru (Flo di dalam kaca pembesar, dari kit "CHARTFLOW BRAND REBRANDING"); ikon adaptif `mipmap-*/ic_maskable.png` dengan logo 70% di tengah.
+- APK 2.4 (versionCode 5): **notifikasi HP** untuk alarm harga dan peringatan portofolio. `Notifikasi.java` (JobScheduler, tiap ±15 menit saat ada internet, tetap jalan setelah HP dinyalakan ulang) membaca `/api/inbox.php` memakai cookie sesi WebView dan header `X-ChartFlow-App`, lalu menampilkan isinya (saluran "Alarm harga" dan "Peringatan portofolio"; ketuk → halaman terkait). Izin notifikasi Android 13+ diminta sekali setelah pengguna masuk; tombol nyala/mati ada di menu 🔔 Alarm lewat jembatan `ChartFlowApp.notif()/notifNyala()/notifMati()/notifSetelan()`. Server (`alarm_check.php`) mengisi kotak masuk akun yang aplikasinya memeriksa dalam 3 hari terakhir, walau Telegram belum terhubung. Pemeriksaan pertama hanya mencatat nomor terakhir (tumpukan lama tidak dimunculkan).
 - Bila aplikasi sempat tertutup sendiri, pesan galatnya tampil saat dibuka lagi.
 
 Membuat ulang:
