@@ -17,7 +17,9 @@ Ciri:
 - APK 2.4 (versionCode 5): **notifikasi HP** untuk alarm harga dan peringatan portofolio. `Notifikasi.java` (JobScheduler, tiap ±15 menit saat ada internet, tetap jalan setelah HP dinyalakan ulang) membaca `/api/inbox.php` memakai cookie sesi WebView dan header `X-ChartFlow-App`, lalu menampilkan isinya (saluran "Alarm harga" dan "Peringatan portofolio"; ketuk → halaman terkait). Izin notifikasi Android 13+ diminta sekali setelah pengguna masuk; tombol nyala/mati ada di menu 🔔 Alarm lewat jembatan `ChartFlowApp.notif()/notifNyala()/notifMati()/notifSetelan()`. Server (`alarm_check.php`) mengisi kotak masuk akun yang aplikasinya memeriksa dalam 3 hari terakhir, walau Telegram belum terhubung. Pemeriksaan pertama hanya mencatat nomor terakhir (tumpukan lama tidak dimunculkan).
 - Bila aplikasi sempat tertutup sendiri, pesan galatnya tampil saat dibuka lagi.
 
-Membuat ulang:
+Membuat ulang otomatis (sejak APK 2.4): tab **Actions → Bangun APK ChartFlow → Run workflow**, pilih cabangnya. Butuh secret `APK_KEYSTORE_B64` (isi `chartflow.keystore` dalam base64) dan `APK_KEYSTORE_PASS`; workflow menolak kunci yang sidik jarinya berbeda, lalu menyimpan APK ke `chartflow/public/download/ChartFlow.apk` dan mengabari lewat Telegram.
+
+Membuat ulang manual:
 1. Android SDK (platform 35, build-tools 35), JDK 17+, Gradle 8.11+.
 2. `cd aplikasi && ANDROID_HOME=... gradle assembleRelease`
 3. `zipalign -p -f 4 app/build/outputs/apk/release/app-release-unsigned.apk al.apk`
