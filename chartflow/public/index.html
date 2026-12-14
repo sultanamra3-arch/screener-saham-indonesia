@@ -228,7 +228,7 @@ input.code{font-size:22px;letter-spacing:.18em;text-align:center;text-transform:
     <p class="note">Akses terbatas dan gratis. Kode diberikan setelah permintaan Anda disetujui. Informasi edukasi, bukan ajakan membeli atau menjual.</p>
     <p class="note apkl" hidden><a href="/download/ChartFlow.apk" download id="apkLink">📱 Unduh aplikasi Android (APK)</a></p>
   </div>
-  <div class="shot"><img class="desk" src="/img/shot-chart.webp" alt="Grafik dengan indikator MA, RSI, dan MACD"><img class="mob" src="/img/shot-mobile.webp" alt="Tab Sinyal di HP"></div>
+  <div class="shot"><img class="desk" src="/img/shot-chart.webp" alt="Grafik dengan indikator MA, RSI, dan MACD"><img class="mob" src="/img/shot-mobile.webp" alt="Saringan Di area beli di HP"></div>
 </div>
 <div class="wrap stw"><div class="stats">
   <div class="stat"><b data-count="839">839</b><span>saham BEI disaring otomatis</span></div>
@@ -248,6 +248,7 @@ input.code{font-size:22px;letter-spacing:.18em;text-align:center;text-transform:
     <div class="card"><div class="e"><img src="/img/ui/fibtime.webp" alt="" loading="lazy" width="34" height="34"></div><h3>Waktu Fibonacci</h3><p>Daftar saham yang hampir menyentuh garis waktu Fibonacci (13–144 hari bursa dari puncak atau lembah terakhir) sementara harganya sedang turun, jadi calon lembah. Bisa digabung dengan metode Value, Dividen, Quality, atau Swing, lengkap dengan hitung mundur (Hari ini, H-1, H-2, H-3), bagian Baru lewat yang menandai apakah harga sudah memantul atau masih turun, dan riwayat ketepatannya per saham. Hasil ujinya ditampilkan: hanya sebagian kecil tanggal benar menjadi titik balik, jadi daftar ini pengingat untuk mengecek grafik, bukan sinyal.</p></div>
     <div class="card"><div class="e"><img src="/img/ui/hot.webp" alt="" loading="lazy" width="34" height="34"></div><h3>Ramai hari ini</h3><p>Saham dengan volume melonjak, yang mendekati resistance, serta naik dan turun terbesar hari ini. Ikut diperbarui selama bursa buka.</p></div>
     <div class="card"><div class="e"><img src="/img/ui/nav-saham.webp" alt="" loading="lazy" width="34" height="34"></div><h3>Pencarian cepat</h3><p>Ketik kode atau nama perusahaan dari halaman mana pun, rinciannya langsung terbuka.</p></div>
+    <div class="card"><div class="e"><img src="/img/ui/calc.webp" alt="" loading="lazy" width="34" height="34"></div><h3>Saringan Di area beli</h3><p>Satu ketukan di baris saringan menampilkan saham BEI dan AS yang memenuhi semua syarat area beli menurut aturan: lolos penilaian metode, harga dekat zona support, untung:rugi cukup, dan pasar tidak lesu. Batas rugi dan target ikut tampil; saham yang tinggal sedikit lagi ke area beli dipisah. Saat pasar lesu daftarnya sengaja kosong.</p></div>
     <div class="card"><div class="e"><img src="/img/ui/flo-head.webp" alt="" loading="lazy" width="34" height="34"></div><h3>Flo, asisten ChartFlow</h3><p>Ajukan pertanyaan bebas, misalnya "kenapa BBRI ditunda?", "jelaskan grafik ini", atau "kapan tanggal Fibonacci berikutnya?". Flo membaca halaman yang sedang dibuka (grafik, zona, indikator, tanggal Fibonacci) dan data ChartFlow hari ini; pertanyaan umum tentang istilah, indikator, dan aturan bursa juga dijawab, dengan tanda bila jawabannya dari pengetahuan umum. Ada juga tombol pertanyaan yang menyesuaikan halaman. Bukan saran investasi.</p></div>
     <div class="card"><div class="e"><img src="/img/ui/nav-home.webp" alt="" loading="lazy" width="34" height="34"></div><h3>Ringkasan di Beranda</h3><p>Begitu dibuka, empat kartu dan enam grafik langsung menunjukkan kondisi indeks terhadap rata-rata 200 hari, Kesehatan pasar 6 bulan, sebaran status saham, jumlah yang memenuhi syarat per metode, perubahan harga per sektor, dan jarak harga dari rata-rata 200 hari.</p></div>
     <div class="card"><div class="e"><img src="/img/ui/nav-alat.webp" alt="" loading="lazy" width="34" height="34"></div><h3>Pengaturan tampilan</h3><p>Pilih tampilan Baru, Sebelumnya, atau Neon; mode terang, gelap, atau ikut HP; bahasa Indonesia atau English; ukuran huruf; warna naik/turun hijau–merah atau biru–oranye yang ramah buta warna; serta animasi dan panel grafik Beranda.</p></div>
@@ -295,6 +296,7 @@ input.code{font-size:22px;letter-spacing:.18em;text-align:center;text-transform:
     <button class="stab" data-i="6" aria-pressed="false">₿ Kripto<span class="bar"></span></button>
     <button class="stab" data-i="7" aria-pressed="false">📈 Grafik Beranda<span class="bar"></span></button>
     <button class="stab" data-i="8" aria-pressed="false">⏳ Waktu Fibonacci<span class="bar"></span></button>
+    <button class="stab" data-i="9" aria-pressed="false">🟢 Di area beli<span class="bar"></span></button>
   </div>
   <div class="show" id="show">
     <img class="on" src="/img/shot-watch.webp" alt="Tab Sinyal: sinyal tiap metode dengan label hasil uji">
@@ -306,6 +308,7 @@ input.code{font-size:22px;letter-spacing:.18em;text-align:center;text-transform:
     <img src="/img/shot-kripto.webp" alt="Screener kripto dengan Lampu BTC" loading="lazy">
     <img src="/img/shot-beranda.webp" alt="Beranda dengan grafik IHSG, Kesehatan pasar, status saham, dan sektor" loading="lazy">
     <img src="/img/shot-fibtime.webp" alt="Waktu Fibonacci: saham yang mendekati garis waktu Fibonacci, digabung metode" loading="lazy">
+    <img src="/img/shot-pas.webp" alt="Saringan Di area beli: saham yang memenuhi semua syarat area beli, dengan batas rugi dan target" loading="lazy">
   </div>
   <p class="note" style="text-align:center;margin-top:10px">Contoh portofolio dan jurnal di atas memakai data contoh.</p>
 </div></section>

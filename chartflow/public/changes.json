@@ -1,5 +1,10 @@
 [
  {
+  "d": "2026-12-14",
+  "t": "🟢 Saringan Di area beli",
+  "x": "Tombol baru di baris saringan saham BEI dan AS menampilkan sekaligus semua saham yang memenuhi syarat area beli menurut aturan, lengkap dengan batas rugi dan target; saat pasar lesu daftarnya kosong karena pembelian baru ditunda."
+ },
+ {
   "d": "2026-12-11",
   "t": "📱 Notifikasi HP di aplikasi Android",
   "x": "Aplikasi ChartFlow 2.4 kini menampilkan alarm harga dan peringatan portofolio sebagai notifikasi HP (diperiksa kira-kira tiap 15 menit), tanpa harus menghubungkan Telegram."

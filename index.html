@@ -446,8 +446,15 @@ tr.row:hover td,tr.wrow:hover td{background:var(--sunk)}
 .seg{border:none!important;background:var(--sunk);border-radius:999px!important;padding:3px}
 .seg button{border:none!important;border-radius:999px!important;background:none;padding:6px 12px}
 .seg button[aria-pressed=true]{background:var(--surface)!important;color:var(--fg)!important;box-shadow:var(--shadow);font-weight:700}
-.filters select,.filters input[type=search],#syr{border-radius:999px}
+.filters select,.filters input[type=search],#syr,#pas{border-radius:999px}
 #syr[aria-pressed=true]{background:var(--good-soft);border-color:var(--good);color:var(--good)}
+#pas{font-weight:600}#pas[aria-pressed=true]{background:var(--good-soft);border-color:var(--good);color:var(--good);box-shadow:inset 0 0 0 1px var(--good)}
+.pas-c{background:var(--surface);border-radius:var(--r);box-shadow:var(--shadow);border-left:4px solid var(--good);padding:12px 14px;margin:0 0 10px;cursor:pointer;display:block}
+.pas-c:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.pas-r1{display:flex;align-items:baseline;gap:8px}.pas-r1 .num{margin-left:auto;white-space:nowrap}.pas-r1 .nm{display:inline;flex:0 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pas-lv{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}.pas-lv div{background:var(--sunk);border-radius:9px;padding:5px 8px;font-size:12px;color:var(--muted)}.pas-lv b{display:block;font-size:14px;color:var(--fg);font-variant-numeric:tabular-nums}
+.pas-ft{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:8px;font-size:12.5px}.pas-rr{background:var(--good-soft);color:var(--good);font-weight:700;border-radius:10px;padding:1px 8px}
+.pas-near{border:1px dashed var(--line);border-radius:var(--r);padding:10px 14px;margin:4px 0 10px;background:var(--surface)}.pas-near .row{cursor:pointer}
+.pas-srt{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0 10px;font-size:13px}.pas-srt button{border:1px solid var(--line);background:var(--surface);color:var(--fg);border-radius:999px;padding:3px 10px;font:inherit;cursor:pointer}.pas-srt button[aria-pressed=true]{background:var(--accent-soft);color:var(--accent);border-color:var(--accent-soft);font-weight:600}
 .st.buy{background:var(--good-soft)!important;color:var(--good)!important}
 .st.sell{background:var(--bad-soft)!important;color:var(--bad)!important}
 footer{color:var(--muted);font-size:12.5px}
@@ -552,7 +559,7 @@ body{letter-spacing:-.003em}
 .tab[aria-selected=true] .c,.tab[aria-selected=true] .c b{color:var(--ink-fg)!important}
 .seg{background:var(--surface);box-shadow:var(--shadow)}
 .seg button[aria-pressed=true]{background:var(--ink)!important;color:var(--ink-fg)!important;box-shadow:none}
-.filters select,.filters input[type=search],#syr{border:none;background:var(--surface);box-shadow:var(--shadow)}
+.filters select,.filters input[type=search],#syr,#pas{border:none;background:var(--surface);box-shadow:var(--shadow)}
 #install{background:var(--ink);border-color:var(--ink);color:var(--ink-fg)}
 .mainnav button[aria-current=true]{background:var(--ink);color:var(--ink-fg)}
 .drawer{background:var(--bg)}
@@ -860,6 +867,7 @@ body{transition:padding-right .55s cubic-bezier(.2,.8,.2,1)}
       <button type="button" data-ix="ALL" aria-pressed="false">Semua saham</button>
     </div>
     <button type="button" id="syr" aria-pressed="false">Hanya syariah</button>
+    <button type="button" id="pas" aria-pressed="false">🟢 Waktunya pas</button>
     <select id="sector" aria-label="Sektor"><option value="">Semua sektor</option></select>
     <input type="search" id="q" placeholder="Cari ticker atau nama" aria-label="Cari ticker atau nama">
   </div>
@@ -962,6 +970,7 @@ if(!TABS.some(t=>t.id===tab)) tab=store.get("si.tab")||"summary";
 if(!TABS.some(t=>t.id===tab)) tab="summary";
 let ixFilter=store.get("si.liq")||"L";
 let syrOnly=store.get("si.syr")==="1";
+let pasOnly=/^#pas$/.test(location.hash||""); // tampilan "Waktunya pas": saham berlampu hijau di kartu Saran
 let openTicker=null;
 
 // ---------- format ----------
@@ -2203,6 +2212,48 @@ function planList(byT){
   out.sort((a,b)=>(a.pl.kind==="now"?0:1)-(b.pl.kind==="now"?0:1)||(a.pl.kind==="now"?(b.pl.rr??9)-(a.pl.rr??9):b.pl.dist-a.pl.dist));
   return {list:out,skip};
 }
+// ---------- Waktunya pas: saham yang kartu Saran-nya berlampu hijau ----------
+// Aturannya sama persis dengan saranStock(): lolos ≥1 metode (uv = buy), belum dimiliki, dan rencana Area beli berstatus "now"
+// (harga di zona support, untung:rugi cukup, pasar tidak lesu, dan untuk BEI harga di atas rata-rata 200 hari).
+let PAS_MEMO=null;
+function pasData(){
+  if(!CYC||!CYC.watch) return null;
+  if(!PAS_MEMO||PAS_MEMO.k!==CYC||PAS_MEMO.r!==rows) PAS_MEMO={k:CYC,r:rows,list:planList(Object.fromEntries(rows.map(o=>[o.ticker,o]))).list};
+  const keep=new Set(filtered().map(o=>o.ticker));
+  const buyBy=o=>M.filter(m=>{ const st=uv(o,m.id); return st.s==="buy"&&!isEval(m.id,st.s); });
+  const L=PAS_MEMO.list.filter(x=>keep.has(x.t)&&!owned(x.t)).map(x=>Object.assign({},x,{by:buyBy(x.o)})).filter(x=>x.by.length);
+  return { now:L.filter(x=>x.pl.kind==="now"),
+    near:L.filter(x=>x.pl.kind==="queue"&&x.pl.dist>=-5).sort((a,b)=>b.pl.dist-a.pl.dist),
+    held:L.filter(x=>x.pl.kind==="wait"&&x.pl.was==="now") };
+}
+function pasCount(){ const d=pasData(); return d?d.now.length:null; }
+function pasLabel(){ const n=pasCount(); $("pas").textContent=`🟢 ${T("Waktunya pas","Di area beli")}${n!=null?` (${n})`:""}`; $("pas").setAttribute("aria-pressed",String(pasOnly)); }
+function renderPas(box){
+  if(!CYC&&!CYC_ERR){ box.innerHTML=`<div class="tablebox"><div class="empty">Memuat area beli…</div></div>`; loadCycles().then(()=>{ pasLabel(); if(pasOnly) renderResults(); }); return; }
+  const d=pasData();
+  if(!d){ box.innerHTML=`<div class="tablebox"><div class="empty">Data area beli belum tersedia. Coba lagi setelah data harian diperbarui.</div></div>`; return; }
+  const srt=store.get(WP+"pas.srt")||"rr", r=regime(), nm=a=>a.map(m=>m.name+(m.trial?" (uji coba)":"")).join(", ");
+  const co=o=>esc(String(o.company||"").replace(/^PT\s+/,"").replace(/\s+Tbk\.?$/,"").slice(0,40));
+  const why=a=>{ const w=a.slice(0,2).map(m=>MWHY[m.id]).filter(Boolean); if(!w.length) return ""; const f=w[0][0].toUpperCase()+w[0].slice(1); return w[1]?`${f}, juga ${w[1]}`:f; };
+  const now=[...d.now].sort(srt==="loss"?(a,b)=>b.pl.loss-a.pl.loss:(a,b)=>(b.pl.rr??9)-(a.pl.rr??9));
+  const card=x=>{ const q=x.pl; return `<div class="pas-c row" data-t="${esc(x.t)}" tabindex="0" role="button" aria-label="Buka ${esc(x.t)}">
+    <div class="pas-r1">${starBtn(x.t)}<span class="tk">${esc(x.t)}</span>${ixBadges(x.o)}<span class="nm">${co(x.o)}</span><b class="num">${usd(x.o.price)}</b></div>
+    <div style="font-size:13.5px;margin-top:4px">👍 ${why(x.by)||"Lolos penilaian metode"} <span class="note">(${esc(nm(x.by))})</span></div>
+    <div class="pas-lv"><div>Area beli<b>${usd(q.e)}</b></div><div>Batas rugi<b class="no">${usd(q.stop)}</b></div><div>Target<b class="ok">${q.tgt?usd(q.tgt):"–"}</b></div></div>
+    <div class="pas-ft">${q.rr!=null?`<span class="pas-rr">untung:rugi ${nf(q.rr,1)}×</span>`:`<span class="note">belum ada penghalang kuat di atas</span>`}<span class="note">risiko ${nf(Math.abs(q.loss),1)}%${q.up!=null?` · ruang naik +${nf(q.up,1)}%`:""}</span></div></div>`; };
+  const near=d.near.length?`<div class="pas-near"><b>🟡 Hampir pas</b> <span class="note">harga tinggal ≤ 5% lagi ke area beli</span><ul style="margin:6px 0 0;padding-left:18px">${d.near.slice(0,8).map(x=>`<li class="row" data-t="${esc(x.t)}"><b class="tk">${esc(x.t)}</b> · area beli ${usd(x.pl.e)} <span class="note">(${nf(Math.abs(x.pl.dist),1)}% lagi)</span></li>`).join("")}</ul></div>`:"";
+  let empty="";
+  if(!now.length){
+    if(r.k==="tertekan") empty=`<p>⏸️ <b>Pasar sedang lesu, jadi semua pembelian baru ditunda.</b> ${d.held.length?`${d.held.length} saham sebenarnya sudah di area beli dan akan muncul di sini begitu pasar membaik`:"Daftar ini terisi lagi begitu pasar membaik"} (separuh saham kembali naik${r.b!=null?`, sekarang ${nf(r.b,0)}%`:""}).</p>`;
+    else empty=`<p>Belum ada saham yang ${T("waktunya pas","berada di area beli")} hari ini${(typeof syrOnly!=="undefined"&&syrOnly)||$("sector").value||$("q").value.trim()||ixFilter!=="ALL"?" dengan saringan yang dipilih. Coba longgarkan saringannya":""}.${d.near.length?" Lihat yang hampir pas di bawah.":""}</p>`;
+  }
+  const mk=SAFE?"":`<div class="mcard" style="padding:9px 12px;margin-bottom:10px;font-size:13.5px;background:${r.k==="naik"?"var(--good-soft)":r.k==="campuran"?"var(--warn-soft)":"var(--bad-soft)"}">${SV[r.k==="naik"?"g":r.k==="campuran"?"y":"r"]} Pasar ${r.k==="naik"?"sedang sehat":r.k==="campuran"?"campuran: beli bertahap saja":"sedang lesu"}${r.b!=null?` · ${nf(r.b,0)}% saham sedang naik`:""}.</div>`;
+  box.innerHTML=`<div class="rhead"><div class="l"><h2>🟢 ${T("Waktunya pas","Di area beli")}: ${now.length} saham</h2>
+    <p class="note" style="margin:4px 0 0">${T("Saham yang kartu Saran-nya lampu hijau:","Saham yang memenuhi semua syarat area beli:")} lolos penilaian metode, harga sudah di area beli (dekat ${tip("lantai harga","support")}), untung:rugi cukup${IS_ID?", harga di atas rata-rata 200 hari":""}, dan pasar tidak lesu. ${T("Hitungan otomatis, bukan nasihat keuangan pribadi.","Informasi edukasi, bukan ajakan membeli atau menjual.")}</p></div></div>
+    ${mk}${now.length>1?`<div class="pas-srt" role="group" aria-label="Urutkan"><span class="note">Urut:</span>${[["rr","Untung:rugi terbaik"],["loss","Risiko terkecil"]].map(([k,l])=>`<button type="button" data-pas-srt="${k}" aria-pressed="${srt===k}">${l}</button>`).join("")}</div>`:""}
+    ${empty}${now.map(card).join("")}${near}
+    <p class="note" style="text-align:center;margin-top:8px">Ketuk kartu untuk membuka ${T("Saran","Keterangan")}, grafik, dan kalkulator. Uji mundur tidak menjamin hasil berikutnya.</p>`;
+}
 // ---------- Pullback Tren (hanya BEI): data dari scripts/pbt.py ----------
 let PBT=null, PBT_P=null;
 function loadPbt(){ if(!IS_ID) return Promise.resolve(null); if(PBT_P) return PBT_P;
@@ -2962,7 +3013,7 @@ function renderNav(){
     const b=ev.target.closest(".sn-g"); if(b){ const g=GROUPS.find(x=>x.id===b.dataset.g), last=store.get(WP+"g."+g.id); goTab(g.tabs.includes(last)?last:g.tabs[0]); window.scrollTo({top:0}); } });
   matchMedia("(min-width:1100px)").addEventListener("change",()=>{ placeTb(); renderNav(); });
 })();
-function goTab(t){ tab=t; openTicker=null; store.set(WP+"tab",t); store.set(WP+"g."+groupOf(t).id,t); try{history.replaceState(null,"","#"+t)}catch(e){} renderTabs(); renderRail(); renderResults(); }
+function goTab(t){ if(typeof pasOnly!=="undefined") pasOnly=false; tab=t; openTicker=null; store.set(WP+"tab",t); store.set(WP+"g."+groupOf(t).id,t); try{history.replaceState(null,"","#"+t)}catch(e){} renderTabs(); renderRail(); renderResults(); }
 function renderDrawer(box){
   const old=document.getElementById("drawer"); if(old) old.remove(); const os=document.getElementById("scrim"); if(os) os.remove();
   if(!openTicker) { document.body.style.overflow=""; return; }
@@ -3319,13 +3370,15 @@ function cardify(root){
 function renderResults(){
   const box=$("results");
   if(!DATA){ box.innerHTML=`<div class="tablebox"><div class="empty">Belum ada data. Setelah workflow selesai, tabel saham muncul di sini.</div></div>`; return; }
+  pasLabel();
+  if(pasOnly){ renderPas(box); renderDrawer(box); return; }
   if(tab==="summary") renderSummary(box); else if(tab==="hot") renderHot(box); else if(tab==="ipo") renderIpo(box); else if(tab==="uji") renderUji(box); else if(tab==="cycles") renderCycles(box); else if(tab==="watch") renderWatch(box); else if(tab==="pbt") renderPbt(box); else if(tab==="calc") renderCalc(box); else if(tab==="divcal") renderDivcal(box); else if(tab==="porto") renderPorto(box); else if(tab==="screen") renderScreen(box); else if(tab==="fibtime") renderFibTime(box); else renderMethod(box,MID[tab]);
   renderDrawer(box);
 }
 function renderAll(){ renderStatus(); renderTabs(); renderRail(); renderResults(); }
 
 // ---------- events ----------
-$("tabs").addEventListener("click",ev=>{ const b=ev.target.closest(".tab"); if(!b) return; tab=b.dataset.id; openTicker=null; store.set("si.tab",tab); try{history.replaceState(null,"","#"+tab)}catch(e){} renderTabs(); renderRail(); renderResults(); });
+$("tabs").addEventListener("click",ev=>{ const b=ev.target.closest(".tab"); if(!b) return; pasOnly=false; tab=b.dataset.id; openTicker=null; store.set("si.tab",tab); try{history.replaceState(null,"","#"+tab)}catch(e){} renderTabs(); renderRail(); renderResults(); });
 function toggleRow(tr){ openTicker=openTicker===tr.dataset.t?null:tr.dataset.t; renderResults(); const again=document.querySelector(`tr.row[data-t="${CSS.escape(tr.dataset.t)}"]`); if(again) again.focus({preventScroll:true}); }
 $("results").addEventListener("click",ev=>{
   const gt=ev.target.closest("[data-gotab]"); if(gt){ ev.stopPropagation(); goTab(gt.dataset.gotab); window.scrollTo({top:0}); return; }
@@ -3337,7 +3390,7 @@ $("results").addEventListener("click",ev=>{
   const sb=ev.target.closest(".star"); if(sb){ ev.stopPropagation(); toggleStar(sb.dataset.star); renderTabs(); renderResults(); return; }
   const wr=ev.target.closest("tr.wrow"); if(wr){ store.set(WP+"cy.sel",wr.dataset.go); tab="cycles"; store.set(WP+"tab","cycles"); try{history.replaceState(null,"","#cycles")}catch(e){} renderTabs(); renderRail(); renderResults(); window.scrollTo({top:0}); return; }
   const mo=ev.target.closest("[data-more]"); if(mo){ MORE[tab]=true; renderResults(); return; }
-  const dr=ev.target.closest("div.row[data-t]"); if(dr){ openTicker=dr.dataset.t; renderResults(); return; }
+  const dr=ev.target.closest("div.row[data-t],li.row[data-t]"); if(dr){ openTicker=dr.dataset.t; renderResults(); return; }
   const tr=ev.target.closest("tr.row"); if(tr) toggleRow(tr); });
 $("results").addEventListener("keydown",ev=>{ if(ev.key!=="Enter"&&ev.key!==" ") return; const tr=ev.target.closest("tr.row"); if(!tr) return; ev.preventDefault(); toggleRow(tr); });
 $("q").addEventListener("input",()=>{ renderTabs(); renderResults(); });
@@ -3349,6 +3402,9 @@ document.querySelectorAll(".seg button").forEach(b=>{
 
 $("syr").setAttribute("aria-pressed",String(syrOnly));
 $("syr").addEventListener("click",()=>{ syrOnly=!syrOnly; store.set("si.syr",syrOnly?"1":"0"); $("syr").setAttribute("aria-pressed",String(syrOnly)); renderTabs(); renderResults(); });
+$("pas").addEventListener("click",()=>{ pasOnly=!pasOnly; openTicker=null; try{history.replaceState(null,"","#"+(pasOnly?"pas":tab))}catch(e){} renderTabs(); renderResults(); if(pasOnly) setTimeout(()=>{ const tb=document.querySelector(".topbar"), off=(tb&&getComputedStyle(tb).position==="sticky"?tb.offsetHeight:0)+8, y=$("pas").getBoundingClientRect().top+scrollY-off; window.scrollTo({top:Math.max(0,y),behavior:"smooth"}); },30); });
+$("results").addEventListener("click",ev=>{ const b=ev.target.closest("[data-pas-srt]"); if(!b) return; ev.stopPropagation(); store.set(WP+"pas.srt",b.dataset.pasSrt); renderResults(); },true);
+$("results").addEventListener("keydown",ev=>{ if(ev.key!=="Enter"&&ev.key!==" ") return; const c=ev.target.closest(".pas-c"); if(!c||ev.target.closest("button")) return; ev.preventDefault(); openTicker=c.dataset.t; renderResults(); });
 
 $("mainnav").addEventListener("click",ev=>{ const b=ev.target.closest("[data-g]"); if(!b) return; const g=GROUPS.find(x=>x.id===b.dataset.g); const last=store.get(WP+"g."+g.id); goTab(g.tabs.includes(last)?last:g.tabs[0]); window.scrollTo({top:0}); });
 (function(){ const b=$("theme"); if(!b) return; b.textContent="⚙️"; b.setAttribute("aria-label","Pengaturan tampilan"); b.title="Pengaturan";
