@@ -59,6 +59,15 @@ jobs:
         if: env.SKIP != '1'
         run: python scripts/fetch_data.py
 
+      - name: Hitung daftar Waktunya pas (data/pas.json)
+        if: env.SKIP != '1' && env.INTRADAY != '1'
+        continue-on-error: true
+        run: |
+          if python scripts/pas_json.py --need index.html; then
+            pip install -q playwright && python -m playwright install --with-deps chromium > /dev/null
+            python scripts/pas_json.py index.html
+          fi
+
       - name: Simpan ke repository
         if: env.SKIP != '1'
         run: |
@@ -95,6 +104,17 @@ jobs:
           HOOK=$(printf '%s' "$TG_TOKEN:chartflow-hook" | sha256sum | cut -c1-48)
           r=$(curl -s -m 60 -X POST -d "k=$HOOK&m=id" https://chartflow.my.id/api/alarm_check.php -w " http=%{http_code}")
           echo "$r"; echo "- Alarm harga: $r" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Kabari pengguna soal yang baru masuk Waktunya pas
+        if: success() && env.SKIP != '1' && env.FTP_SERVER != ''
+        continue-on-error: true
+        env:
+          TG_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+        run: |
+          if [ -z "$TG_TOKEN" ] || [ ! -f data/pas.json ]; then echo "Belum ada token atau data/pas.json"; exit 0; fi
+          HOOK=$(printf '%s' "$TG_TOKEN:chartflow-hook" | sha256sum | cut -c1-48)
+          r=$(curl -s -m 60 -X POST -d "k=$HOOK&m=id" https://chartflow.my.id/api/pas_check.php -w " http=%{http_code}")
+          echo "$r"; echo "- Waktunya pas: $r" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Kirim ringkasan ke Telegram
         if: success() && env.SKIP != '1'

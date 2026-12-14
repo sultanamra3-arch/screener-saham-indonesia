@@ -2226,6 +2226,12 @@ function pasData(){
     near:L.filter(x=>x.pl.kind==="queue"&&x.pl.dist>=-5).sort((a,b)=>b.pl.dist-a.pl.dist),
     held:L.filter(x=>x.pl.kind==="wait"&&x.pl.was==="now") };
 }
+// dipakai workflow data (scripts/pas_json.py) untuk menulis data/pas.json → notifikasi "Waktunya pas" (api/pas_check.php)
+window.CF_PAS_JSON=function(){ if(!DATA) return Promise.resolve(null);
+  return (CYC||CYC_ERR?Promise.resolve():loadCycles()).then(()=>{ const d=pasData(); if(!d) return null;
+    return {date:DATA.priceDate||"", intraday:!!(DATA.intraday&&DATA.intraday.at), market:IS_ID?"id":"us", regime:regime().k,
+      now:d.now.map(x=>({t:x.t,n:String(x.o.company||""),p:x.o.price,e:x.pl.e,s:x.pl.stop,g:x.pl.tgt||null,rr:x.pl.rr??null,m:x.by.map(m=>m.name)})),
+      near:d.near.map(x=>({t:x.t,e:x.pl.e,d:x.pl.dist})), held:d.held.length}; }); };
 function pasCount(){ const d=pasData(); return d?d.now.length:null; }
 function pasLabel(){ const n=pasCount(); $("pas").textContent=`🟢 ${T("Waktunya pas","Di area beli")}${n!=null?` (${n})`:""}`; $("pas").setAttribute("aria-pressed",String(pasOnly)); }
 function renderPas(box){
@@ -2251,8 +2257,9 @@ function renderPas(box){
   box.innerHTML=`<div class="rhead"><div class="l"><h2>🟢 ${T("Waktunya pas","Di area beli")}: ${now.length} saham</h2>
     <p class="note" style="margin:4px 0 0">${T("Saham yang kartu Saran-nya lampu hijau:","Saham yang memenuhi semua syarat area beli:")} lolos penilaian metode, harga sudah di area beli (dekat ${tip("lantai harga","support")}), untung:rugi cukup${IS_ID?", harga di atas rata-rata 200 hari":""}, dan pasar tidak lesu. ${T("Hitungan otomatis, bukan nasihat keuangan pribadi.","Informasi edukasi, bukan ajakan membeli atau menjual.")}</p></div></div>
     ${mk}${now.length>1?`<div class="pas-srt" role="group" aria-label="Urutkan"><span class="note">Urut:</span>${[["rr","Untung:rugi terbaik"],["loss","Risiko terkecil"]].map(([k,l])=>`<button type="button" data-pas-srt="${k}" aria-pressed="${srt===k}">${l}</button>`).join("")}</div>`:""}
-    ${empty}${now.map(card).join("")}${near}
+    ${window.CF_PASN?`<div id="pasN" class="pas-srt" style="margin-top:-2px"></div>`:""}${empty}${now.map(card).join("")}${near}
     <p class="note" style="text-align:center;margin-top:8px">Ketuk kartu untuk membuka ${T("Saran","Keterangan")}, grafik, dan kalkulator. Uji mundur tidak menjamin hasil berikutnya.</p>`;
+  if(window.CF_PASN) window.CF_PASN($("pasN"),IS_ID?"id":"us");
 }
 // ---------- Pullback Tren (hanya BEI): data dari scripts/pbt.py ----------
 let PBT=null, PBT_P=null;

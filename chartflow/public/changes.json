@@ -1,6 +1,11 @@
 [
  {
   "d": "2026-12-14",
+  "t": "🔔 Notifikasi Di area beli, kini juga untuk Kripto",
+  "x": "Saringan Di area beli kini ada di Kripto (koin yang memenuhi syarat Momentum 90 hari saat Lampu BTC hijau; kripto berisiko sangat tinggi), dan bisa dinyalakan notifikasinya per pasar di Pengaturan: pesan ke HP atau Telegram hanya untuk yang baru masuk daftar setelah data harian."
+ },
+ {
+  "d": "2026-12-14",
   "t": "🟢 Saringan Di area beli",
   "x": "Tombol baru di baris saringan saham BEI dan AS menampilkan sekaligus semua saham yang memenuhi syarat area beli menurut aturan, lengkap dengan batas rugi dan target; saat pasar lesu daftarnya kosong karena pembelian baru ditunda."
  },
