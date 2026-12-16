@@ -450,6 +450,7 @@ tr.row:hover td,tr.wrow:hover td{background:var(--sunk)}
 #syr[aria-pressed=true]{background:var(--good-soft);border-color:var(--good);color:var(--good)}
 #pas{font-weight:600}#pas[aria-pressed=true]{background:var(--good-soft);border-color:var(--good);color:var(--good);box-shadow:inset 0 0 0 1px var(--good)}
 .pas-c{background:var(--surface);border-radius:var(--r);box-shadow:var(--shadow);border-left:4px solid var(--good);padding:12px 14px;margin:0 0 10px;cursor:pointer;display:block}
+.pas-c.held{border-left-color:var(--warn);opacity:.78}.pas-tag{display:inline-block;font-size:12px;font-weight:600;padding:1px 8px;border-radius:99px;background:var(--warn-soft);margin-bottom:4px}
 .pas-c:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.pas-r1{display:flex;align-items:baseline;gap:8px}.pas-r1 .num{margin-left:auto;white-space:nowrap}.pas-r1 .nm{display:inline;flex:0 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pas-lv{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}.pas-lv div{background:var(--sunk);border-radius:9px;padding:5px 8px;font-size:12px;color:var(--muted)}.pas-lv b{display:block;font-size:14px;color:var(--fg);font-variant-numeric:tabular-nums}
 .pas-ft{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:8px;font-size:12.5px}.pas-rr{background:var(--good-soft);color:var(--good);font-weight:700;border-radius:10px;padding:1px 8px}
@@ -2224,7 +2225,7 @@ function pasData(){
   const L=PAS_MEMO.list.filter(x=>keep.has(x.t)&&!owned(x.t)).map(x=>Object.assign({},x,{by:buyBy(x.o)})).filter(x=>x.by.length);
   return { now:L.filter(x=>x.pl.kind==="now"),
     near:L.filter(x=>x.pl.kind==="queue"&&x.pl.dist>=-5).sort((a,b)=>b.pl.dist-a.pl.dist),
-    held:L.filter(x=>x.pl.kind==="wait"&&x.pl.was==="now") };
+    held:L.filter(x=>x.pl.kind==="wait"&&x.pl.was==="now"&&!(IS_ID&&x.o.sma200!=null&&x.o.sma200<=0)) };
 }
 // dipakai workflow data (scripts/pas_json.py) untuk menulis data/pas.json → notifikasi "Waktunya pas" (api/pas_check.php)
 window.CF_PAS_JSON=function(){ if(!DATA) return Promise.resolve(null);
@@ -2242,22 +2243,22 @@ function renderPas(box){
   const co=o=>esc(String(o.company||"").replace(/^PT\s+/,"").replace(/\s+Tbk\.?$/,"").slice(0,40));
   const why=a=>{ const w=a.slice(0,2).map(m=>MWHY[m.id]).filter(Boolean); if(!w.length) return ""; const f=w[0][0].toUpperCase()+w[0].slice(1); return w[1]?`${f}, juga ${w[1]}`:f; };
   const now=[...d.now].sort(srt==="loss"?(a,b)=>b.pl.loss-a.pl.loss:(a,b)=>(b.pl.rr??9)-(a.pl.rr??9));
-  const card=x=>{ const q=x.pl; return `<div class="pas-c row" data-t="${esc(x.t)}" tabindex="0" role="button" aria-label="Buka ${esc(x.t)}">
-    <div class="pas-r1">${starBtn(x.t)}<span class="tk">${esc(x.t)}</span>${ixBadges(x.o)}<span class="nm">${co(x.o)}</span><b class="num">${usd(x.o.price)}</b></div>
+  const card=(x,held)=>{ const q=x.pl; return `<div class="pas-c row${held?" held":""}" data-t="${esc(x.t)}" tabindex="0" role="button" aria-label="Buka ${esc(x.t)}${held?" (ditunda karena pasar lesu)":""}">
+    ${held?`<span class="pas-tag">⏸️ Ditunda: pasar lesu</span>`:""}<div class="pas-r1">${starBtn(x.t)}<span class="tk">${esc(x.t)}</span>${ixBadges(x.o)}<span class="nm">${co(x.o)}</span><b class="num">${usd(x.o.price)}</b></div>
     <div style="font-size:13.5px;margin-top:4px">👍 ${why(x.by)||"Lolos penilaian metode"} <span class="note">(${esc(nm(x.by))})</span></div>
     <div class="pas-lv"><div>Area beli<b>${usd(q.e)}</b></div><div>Batas rugi<b class="no">${usd(q.stop)}</b></div><div>Target<b class="ok">${q.tgt?usd(q.tgt):"–"}</b></div></div>
     <div class="pas-ft">${q.rr!=null?`<span class="pas-rr">untung:rugi ${nf(q.rr,1)}×</span>`:`<span class="note">belum ada penghalang kuat di atas</span>`}<span class="note">risiko ${nf(Math.abs(q.loss),1)}%${q.up!=null?` · ruang naik +${nf(q.up,1)}%`:""}</span></div></div>`; };
   const near=d.near.length?`<div class="pas-near"><b>🟡 Hampir pas</b> <span class="note">harga tinggal ≤ 5% lagi ke area beli</span><ul style="margin:6px 0 0;padding-left:18px">${d.near.slice(0,8).map(x=>`<li class="row" data-t="${esc(x.t)}"><b class="tk">${esc(x.t)}</b> · area beli ${usd(x.pl.e)} <span class="note">(${nf(Math.abs(x.pl.dist),1)}% lagi)</span></li>`).join("")}</ul></div>`:"";
   let empty="";
   if(!now.length){
-    if(r.k==="tertekan") empty=`<p>⏸️ <b>Pasar sedang lesu, jadi semua pembelian baru ditunda.</b> ${d.held.length?`${d.held.length} saham sebenarnya sudah di area beli dan akan muncul di sini begitu pasar membaik`:"Daftar ini terisi lagi begitu pasar membaik"} (separuh saham kembali naik${r.b!=null?`, sekarang ${nf(r.b,0)}%`:""}).</p>`;
+    if(r.k==="tertekan") empty=`<p>⏸️ <b>Pasar sedang lesu, jadi semua pembelian baru ditunda.</b> ${d.held.length?`${d.held.length} saham sebenarnya sudah di area beli. Saham itu ditampilkan di bawah sebagai keterangan, tetapi belum dihitung ${T("waktunya pas","di area beli")} sampai pasar membaik`:"Daftar ini terisi lagi begitu pasar membaik"} (separuh saham kembali naik${r.b!=null?`, sekarang ${nf(r.b,0)}%`:""}).</p>`;
     else empty=`<p>Belum ada saham yang ${T("waktunya pas","berada di area beli")} hari ini${(typeof syrOnly!=="undefined"&&syrOnly)||$("sector").value||$("q").value.trim()||ixFilter!=="ALL"?" dengan saringan yang dipilih. Coba longgarkan saringannya":""}.${d.near.length?" Lihat yang hampir pas di bawah.":""}</p>`;
   }
   const mk=SAFE?"":`<div class="mcard" style="padding:9px 12px;margin-bottom:10px;font-size:13.5px;background:${r.k==="naik"?"var(--good-soft)":r.k==="campuran"?"var(--warn-soft)":"var(--bad-soft)"}">${SV[r.k==="naik"?"g":r.k==="campuran"?"y":"r"]} Pasar ${r.k==="naik"?"sedang sehat":r.k==="campuran"?"campuran: beli bertahap saja":"sedang lesu"}${r.b!=null?` · ${nf(r.b,0)}% saham sedang naik`:""}.</div>`;
   box.innerHTML=`<div class="rhead"><div class="l"><h2>🟢 ${T("Waktunya pas","Di area beli")}: ${now.length} saham</h2>
     <p class="note" style="margin:4px 0 0">${T("Saham yang kartu Saran-nya lampu hijau:","Saham yang memenuhi semua syarat area beli:")} lolos penilaian metode, harga sudah di area beli (dekat ${tip("lantai harga","support")}), untung:rugi cukup${IS_ID?", harga di atas rata-rata 200 hari":""}, dan pasar tidak lesu. ${T("Hitungan otomatis, bukan nasihat keuangan pribadi.","Informasi edukasi, bukan ajakan membeli atau menjual.")}</p></div></div>
     ${mk}${now.length>1?`<div class="pas-srt" role="group" aria-label="Urutkan"><span class="note">Urut:</span>${[["rr","Untung:rugi terbaik"],["loss","Risiko terkecil"]].map(([k,l])=>`<button type="button" data-pas-srt="${k}" aria-pressed="${srt===k}">${l}</button>`).join("")}</div>`:""}
-    ${window.CF_PASN?`<div id="pasN" class="pas-srt" style="margin-top:-2px"></div>`:""}${empty}${now.map(card).join("")}${near}
+    ${window.CF_PASN?`<div id="pasN" class="pas-srt" style="margin-top:-2px"></div>`:""}${empty}${now.map(x=>card(x)).join("")}${!now.length&&r.k==="tertekan"?[...d.held].sort((a,b)=>(b.pl.rr??9)-(a.pl.rr??9)).map(x=>card(x,true)).join(""):""}${near}
     <p class="note" style="text-align:center;margin-top:8px">Ketuk kartu untuk membuka ${T("Saran","Keterangan")}, grafik, dan kalkulator. Uji mundur tidak menjamin hasil berikutnya.</p>`;
   if(window.CF_PASN) window.CF_PASN($("pasN"),IS_ID?"id":"us");
 }
