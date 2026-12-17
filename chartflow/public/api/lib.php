@@ -107,10 +107,12 @@ function same_origin(): bool {
 function body(): array { $j = json_decode((string)file_get_contents('php://input'), true); return is_array($j) ? $j : $_POST; }
 
 function tg(string $method, array $params): ?array {
-    $ch = curl_init('https://api.telegram.org/bot' . CF_BOT_TOKEN . '/' . $method);
-    curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 15,
+    static $ch = null;   // satu koneksi dipakai ulang dalam satu permintaan (lebih cepat dari membuka TLS baru tiap panggilan)
+    if ($ch === null) $ch = curl_init();
+    curl_setopt_array($ch, [CURLOPT_URL => 'https://api.telegram.org/bot' . CF_BOT_TOKEN . '/' . $method, CURLOPT_POST => true,
+        CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 15, CURLOPT_CONNECTTIMEOUT => 8,
         CURLOPT_HTTPHEADER => ['Content-Type: application/json'], CURLOPT_POSTFIELDS => json_encode($params)]);
-    $r = curl_exec($ch); curl_close($ch);
+    $r = curl_exec($ch);
     return $r ? json_decode($r, true) : null;
 }
 function link_tok(string $code): string { return substr(hash_hmac('sha256', $code, CF_SALT . ':tglink'), 0, 24); }

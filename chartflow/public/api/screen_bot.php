@@ -20,6 +20,32 @@ const SCR_SEC = ['Industrials' => 'Industri', 'Consumer Cyclical' => 'Konsumen s
     'Information Technology' => 'Teknologi', 'Financials' => 'Keuangan', 'Health Care' => 'Kesehatan',
     'Consumer Discretionary' => 'Konsumen siklikal', 'Consumer Staples' => 'Konsumen primer', 'Materials' => 'Bahan baku'];
 
+// ---------- balasan cepat: satu panggilan Bot API dikirim sebagai jawaban webhook (tanpa koneksi keluar),
+// sisanya (mis. answerCallbackQuery) dikirim setelah Telegram menerima jawaban.
+$GLOBALS['TG_HOOK'] = null; $GLOBALS['TG_LATER'] = []; $GLOBALS['CB_OLD'] = false;
+function tg_reply(string $method, array $p): void {
+    if ($GLOBALS['TG_HOOK'] === null && defined('TG_WEBHOOK')) $GLOBALS['TG_HOOK'] = ['method' => $method] + $p;
+    else tg($method, $p);
+}
+function tg_later(string $method, array $p): void {
+    if (defined('TG_WEBHOOK') && $GLOBALS['TG_HOOK'] !== false) $GLOBALS['TG_LATER'][] = [$method, $p]; else tg($method, $p);
+}
+/** Kirim jawaban webhook sekarang dan lepaskan Telegram; panggilan berikutnya langsung ke Bot API. */
+function tg_flush(): void {
+    if ($GLOBALS['TG_HOOK'] === false) return;
+    $r = $GLOBALS['TG_HOOK']; $GLOBALS['TG_HOOK'] = false;
+    if (!headers_sent()) {
+        if ($r) { header('Content-Type: application/json; charset=utf-8'); $out = json_encode($r, JSON_UNESCAPED_UNICODE); header('Content-Length: ' . strlen($out)); echo $out; }
+        else header('Content-Length: 0');
+        header('Connection: close');
+    }
+    ignore_user_abort(true); @ob_end_flush(); @flush();
+    if (function_exists('fastcgi_finish_request')) fastcgi_finish_request();
+    elseif (function_exists('litespeed_finish_request')) litespeed_finish_request();
+    $later = $GLOBALS['TG_LATER']; $GLOBALS['TG_LATER'] = [];
+    foreach ($later as $x) tg($x[0], $x[1]);
+}
+
 function scr_mk(string $m): string { return isset(SCR_MK[$m]) ? $m : 'id'; }
 function scr_methods(string $mk): array { return $mk === 'kr' ? ['mom90'] : SCR_ORDER; }
 
@@ -35,14 +61,36 @@ function scr_access(array $db, $cid): ?array {
     return ($own || $code) ? ['owner' => $own, 'code' => $code, 'admin' => (string)$cid === (string)CF_CHAT_ID] : null;
 }
 
+/** Data pasar versi ringkas, disimpan sebagai file PHP (dibaca dari OPcache, jauh lebih cepat dari json_decode 2 MB). */
 function scr_data(string $mk = 'id'): ?array {
     static $cache = [];
-    if (!array_key_exists($mk, $cache)) {
-        $f = __DIR__ . '/../_appfiles/' . SCR_DIR[scr_mk($mk)] . '/data/stocks.json';
-        $d = is_file($f) ? json_decode((string)file_get_contents($f), true) : null;
-        $cache[$mk] = is_array($d) && !empty($d['stocks']) ? $d : null;
+    $mk = scr_mk($mk);
+    if (array_key_exists($mk, $cache)) return $cache[$mk];
+    $src = __DIR__ . '/../_appfiles/' . SCR_DIR[$mk] . '/data/stocks.json';
+    $dir = __DIR__ . '/../_data/scrc'; $cf = "$dir/$mk.php";
+    $mt = is_file($src) ? (int)filemtime($src) : 0;
+    if ($mt && is_file($cf)) { $c = @include $cf; if (is_array($c) && ($c['_mt'] ?? 0) === $mt) return $cache[$mk] = $c; }
+    $d = $mt ? json_decode((string)file_get_contents($src), true) : null;
+    if (!is_array($d) || empty($d['stocks'])) return $cache[$mk] = null;
+    $keepO = ['ticker', 'company', 'sector', 'price', 'chg1d', 'liq', 'syariah', 'hsc', 'momRank', 'rs', 'rk90', 'perf90', 'perf1m', 'sma50', 'sma200',
+        'rsi2', 'rsi14', 'pe', 'pb', 'roe', 'div', 'idx', 'usd', 'dv'];
+    $keepM = ['s', 'lv', 'bp', 'p', 'rs', 'r'];
+    $rows = [];
+    foreach ($d['stocks'] as $o) {
+        if (empty($o['ticker'])) continue;
+        $x = array_intersect_key($o, array_flip($keepO));
+        foreach (($o['m'] ?? []) as $k => $st) if (is_array($st)) $x['m'][$k] = array_intersect_key($st, array_flip($keepM));
+        $rows[] = $x;
     }
-    return $cache[$mk];
+    $c = ['_mt' => $mt, 'priceDate' => $d['priceDate'] ?? null, 'intraday' => $d['intraday'] ?? null, 'market' => $d['market'] ?? null,
+        'lamp' => $d['lamp'] ?? null, 'mom' => ['next' => $d['mom']['next'] ?? null], 'stocks' => $rows];
+    if (!is_dir($dir)) @mkdir($dir, 0750, true);
+    $tmp = "$cf." . getmypid();
+    if (@file_put_contents($tmp, '<?php return ' . var_export($c, true) . ';') !== false) {
+        @rename($tmp, $cf);
+        if (function_exists('opcache_invalidate')) @opcache_invalidate($cf, true);
+    }
+    return $cache[$mk] = $c;
 }
 function scr_pas(string $mk = 'id'): ?array {
     $f = __DIR__ . '/../_appfiles/' . SCR_DIR[scr_mk($mk)] . '/data/pas.json';
@@ -186,7 +234,10 @@ function scr_menu(array $ctx, array $pf): array {
         $b = function (string $mid) use ($cnt) { return scr_btn(SCR_ICON[$mid] . ' ' . SCR_NAME[$mid] . ' (' . $cnt[$mid] . ')', "s:m:$mid:0"); };
         for ($i = 0; $i < count(SCR_ORDER); $i += 2) $kb[] = [$b(SCR_ORDER[$i]), $b(SCR_ORDER[$i + 1])];
     }
-    $kb[] = [scr_btn('⭐ Watchlist', 's:w'), scr_btn('⚙️ Saringan', 's:f')];
+    $kb[] = [scr_btn('⭐ Watchlist', 's:w'), scr_btn('💼 Portofolio', 's:pf')];
+    $kb[] = $mk === 'kr' ? [scr_btn('🫧 Tanya Flo', 's:fl'), scr_btn('⚙️ Saringan', 's:f')]
+        : [scr_btn('🔔 Alarm saya', 's:al'), scr_btn('📅 Dividen', 's:dv')];
+    if ($mk !== 'kr') $kb[] = [scr_btn('🫧 Tanya Flo', 's:fl'), scr_btn('⚙️ Saringan', 's:f')];
     if (!empty($ctx['admin'])) $kb[] = [scr_btn('🛠️ Panel pengelola', 'a:home')];
     return [$t, $kb];
 }
@@ -340,13 +391,18 @@ function scr_detail(array $ctx, string $mk, string $tk, string $back = 'menu', i
     $t .= "\n" . scr_note($ctx, false, $mk);
     $r = [['text' => '📊 Buka di ChartFlow', 'url' => SCR_SITE . '/app/' . SCR_DIR[$mk] . '/']];
     if ($ctx['code']) $r[] = scr_btn(in_array($tk, scr_stars($ctx, $mk), true) ? '✩ Hapus dari watchlist' : '⭐ Watchlist', "s:st:$mk:$tk:$back:$pg");
+    $r2 = [];
+    if ($ctx['code'] && $mk !== 'kr') $r2[] = scr_btn('🔔 Alarm', "s:al:$mk:$tk:$back:$pg");
+    $r2[] = scr_btn('🫧 Tanya Flo', 's:fl');
+    $bk = $back === 'pf' ? ['◀️ Kembali ke Portofolio', 's:pf'] : ($back === 'dv' ? ['◀️ Kembali ke Dividen', 's:dv'] : null);
+    if ($bk) return [$t, [$r, $r2, [scr_btn($bk[0], $bk[1])]]];
     $bk = $back === 'pas' ? ['◀️ Kembali ke Di area beli', 's:pas'] : ($back === 'w' ? ['◀️ Kembali ke Watchlist', 's:w']
         : ($back === 'rk' ? ['◀️ Kembali ke peringkat', "s:rk:$pg"]
         : (isset(SCR_NAME[$back]) ? ['◀️ Kembali ke ' . SCR_NAME[$back], "s:m:$back:$pg"] : ['◀️ Menu screening', 's:menu'])));
-    return [$t, [$r, [scr_btn($bk[0], $bk[1])]]];
+    return [$t, [$r, $r2, [scr_btn($bk[0], $bk[1])]]];
 }
 
-function scr_filters(array $pf): array {
+function scr_filters(array $pf, ?array $db = null, ?array $ctx = null): array {
     $on = function (bool $b, string $t) { return ($b ? '✅ ' : '☐ ') . $t; };
     $t = '⚙️ <b>Saringan</b> · ' . SCR_MK[$pf['mk']] . "\nBerlaku untuk semua daftar di bot ini dan diingat untuk berikutnya.\n\nSekarang: " . h(scr_filter_text($pf));
     $kb = [];
@@ -354,6 +410,8 @@ function scr_filters(array $pf): array {
         $kb[] = [scr_btn(($pf['liq'] === 'L' ? '● ' : '') . 'Likuid', 's:f:liq:L'), scr_btn(($pf['liq'] === 'LK' ? '● ' : '') . '+ Kurang likuid', 's:f:liq:LK'), scr_btn(($pf['liq'] === 'ALL' ? '● ' : '') . 'Semua', 's:f:liq:ALL')];
         $kb[] = [scr_btn($on($pf['syr'], 'Hanya syariah'), 's:f:syr'), scr_btn($on($pf['nohsc'], 'Tanpa HSC'), 's:f:hsc')];
     }
+    if ($ctx && $ctx['code'] && $db !== null)
+        $kb[] = [scr_btn((!empty($db['codes'][$ctx['code']]['wd'][$pf['mk']]) ? '✅ ' : '☐ ') . 'Ringkasan watchlist harian (' . SCR_MK[$pf['mk']] . ')', 's:wd')];
     $kb[] = [scr_btn('🏷️ ' . ($pf['mk'] === 'kr' ? 'Kategori' : 'Sektor') . ': ' . ($pf['sec'] !== '' ? scr_sec_name($pf['sec']) : 'semua'), 's:f:sec'), scr_btn('✅ Selesai', 's:menu')];
     return [$t, $kb];
 }
@@ -375,14 +433,14 @@ function scr_sector_menu(array $pf): array {
 
 // ---------- kirim
 function scr_send($cid, array $v): void {
-    tg('sendMessage', ['chat_id' => $cid, 'text' => $v[0], 'parse_mode' => 'HTML', 'disable_web_page_preview' => true,
+    tg_reply('sendMessage', ['chat_id' => $cid, 'text' => $v[0], 'parse_mode' => 'HTML', 'disable_web_page_preview' => true,
         'reply_markup' => ['inline_keyboard' => $v[1]]]);
 }
 function scr_edit($cid, int $mid, array $v): void {
-    $r = tg('editMessageText', ['chat_id' => $cid, 'message_id' => $mid, 'text' => $v[0], 'parse_mode' => 'HTML',
+    // pesan lebih dari ±48 jam tidak bisa diedit Telegram: kirim pesan baru
+    if (!$mid || !empty($GLOBALS['CB_OLD'])) { scr_send($cid, $v); return; }
+    tg_reply('editMessageText', ['chat_id' => $cid, 'message_id' => $mid, 'text' => $v[0], 'parse_mode' => 'HTML',
         'disable_web_page_preview' => true, 'reply_markup' => ['inline_keyboard' => $v[1]]]);
-    // pesan lama (>48 jam) tidak bisa diedit: kirim baru
-    if (is_array($r) && empty($r['ok']) && stripos((string)($r['description'] ?? ''), 'not modified') === false) scr_send($cid, $v);
 }
 function scr_denied($cid): void {
     tg('sendMessage', ['chat_id' => $cid, 'parse_mode' => 'HTML', 'disable_web_page_preview' => true,
@@ -400,6 +458,7 @@ function scr_lookup(string $txt, string $first): ?array {
 function scr_handle_text(array $m): bool {
     $cid = $m['chat']['id'] ?? null; $txt = trim((string)($m['text'] ?? ''));
     if (!$cid || ($m['chat']['type'] ?? '') !== 'private') return false;
+    if (more_handle_wait($m)) return true;   // balasan harga alarm / pertanyaan Flo / /tanya
     $isScr = (bool)preg_match('#^/screen(@\w+)?$#i', $txt);
     if (!$isScr && !preg_match('/^[A-Za-z0-9][A-Za-z0-9.\-]{0,9}$/', $txt)) return false;
     // huruf kecil: abaikan kata sapaan umum supaya "halo" tidak dibaca sebagai kode saham
@@ -417,10 +476,17 @@ function scr_handle_text(array $m): bool {
 function scr_handle_callback(array $q): void {
     $cid = $q['message']['chat']['id'] ?? null; $msg = (int)($q['message']['message_id'] ?? 0);
     $p = explode(':', (string)($q['data'] ?? ''));
-    $ans = function (string $t = '') use ($q) { tg('answerCallbackQuery', ['callback_query_id' => $q['id']] + ($t !== '' ? ['text' => $t] : [])); };
+    $ans = function (string $t = '') use ($q) { tg_later('answerCallbackQuery', ['callback_query_id' => $q['id']] + ($t !== '' ? ['text' => $t] : [])); };
     [$fh, $db] = db_open(); $ctx = $cid ? scr_access($db, $cid) : null;
     if (!$ctx) { db_close($fh); $ans('Kode akses tidak aktif.'); if ($cid) scr_denied($cid); return; }
     $pf = scr_prefs($db, $cid); $a = $p[1] ?? 'menu'; $save = false;
+    if (now() - (int)($db['scrseen'][(string)$cid] ?? 0) > 21600) { $db['scrseen'][(string)$cid] = now(); db_save($fh, $db); [$fh, $db] = db_open(); }   // untuk 📈 Statistik
+    if (in_array($a, ['pf', 'dv', 'al', 'aa', 'ax', 'ah', 'fl', 'wd', 'rq'], true)) {   // bot_more.php
+        db_close($fh);
+        $v = more_callback($q, $p, $ctx, $pf, $cid, $ans);
+        if ($v) scr_edit($cid, $msg, $v);
+        return;
+    }
     if ($a === 'mk') { $new = scr_mk((string)($p[2] ?? 'id')); if ($new !== $pf['mk']) { $pf['mk'] = $new; $pf['sec'] = ''; } $save = true; }
     if ($a === 'f' && isset($p[2])) {   // ubah saringan
         if ($p[2] === 'liq' && in_array($p[3] ?? '', ['L', 'LK', 'ALL'], true)) $pf['liq'] = $p[3];
@@ -438,8 +504,10 @@ function scr_handle_callback(array $q): void {
         case 'pas': $v = scr_pas_view($ctx, $pf); break;
         case 'w': $v = scr_watch($ctx, $pf); break;
         case 'd': case 'st': $v = scr_detail($ctx, (string)($p[2] ?? 'id'), (string)($p[3] ?? ''), (string)($p[4] ?? 'menu'), (int)($p[5] ?? 0)) ?: scr_menu($ctx, $pf); break;
-        case 'f': $v = (($p[2] ?? '') === 'sec') ? scr_sector_menu($pf) : scr_filters($pf); break;
+        case 'f': $v = (($p[2] ?? '') === 'sec') ? scr_sector_menu($pf) : scr_filters($pf, $db, $ctx); break;
         default: $v = scr_menu($ctx, $pf);
     }
     scr_edit($cid, $msg, $v);
 }
+
+require_once __DIR__ . '/bot_more.php';

@@ -1,0 +1,38 @@
+name: Ringkasan harian bot Telegram (AS & Kripto)
+
+# Ringkasan watchlist harian untuk pengguna yang menyalakannya di bot (/screen → ⚙️ Saringan),
+# plus pengingat kode akses yang habis ≤3 hari. BEI dikirim dari workflow update-data setelah bursa tutup.
+# api/daily.php hanya mengirim sekali per tanggal data, jadi jadwal cadangan aman.
+on:
+  schedule:
+    # AS: data penutupan masuk ±05.45 WIB (Selasa–Sabtu). 23:17 UTC = 06.17 WIB, cadangan 01:17 UTC = 08.17 WIB.
+    - cron: "17 23 * * 1-5"
+    - cron: "17 1 * * 2-6"
+    # Kripto: candle harian ditutup 07.00 WIB. 00:41 UTC = 07.41 WIB.
+    - cron: "41 0 * * *"
+  workflow_dispatch:
+    inputs:
+      m:
+        description: "Pasar (us atau kripto)"
+        default: "us"
+
+permissions:
+  contents: read
+
+jobs:
+  kirim:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      TG_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+    steps:
+      - name: Panggil api/daily.php
+        run: |
+          if [ -z "$TG_TOKEN" ]; then echo "Token Telegram belum diatur"; exit 0; fi
+          HOOK=$(printf '%s' "$TG_TOKEN:chartflow-hook" | sha256sum | cut -c1-48)
+          M="${{ github.event.inputs.m }}"
+          if [ -z "$M" ]; then
+            case "${{ github.event.schedule }}" in "41 0 * * *") M=kripto ;; *) M=us ;; esac
+          fi
+          r=$(curl -s -m 120 -X POST -d "k=$HOOK&m=$M" https://chartflow.my.id/api/daily.php -w " http=%{http_code}")
+          echo "$r"; echo "- $M: $r" >> "$GITHUB_STEP_SUMMARY"

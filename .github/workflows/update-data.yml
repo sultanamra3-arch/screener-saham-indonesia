@@ -116,6 +116,17 @@ jobs:
           r=$(curl -s -m 60 -X POST -d "k=$HOOK&m=id" https://chartflow.my.id/api/pas_check.php -w " http=%{http_code}")
           echo "$r"; echo "- Waktunya pas: $r" >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Ringkasan watchlist harian & pengingat akun (bot Telegram)
+        if: success() && env.SKIP != '1' && env.FTP_SERVER != ''
+        continue-on-error: true
+        env:
+          TG_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+        run: |
+          if [ -z "$TG_TOKEN" ]; then echo "Token Telegram belum diatur"; exit 0; fi
+          HOOK=$(printf '%s' "$TG_TOKEN:chartflow-hook" | sha256sum | cut -c1-48)
+          r=$(curl -s -m 120 -X POST -d "k=$HOOK&m=id" https://chartflow.my.id/api/daily.php -w " http=%{http_code}")
+          echo "$r"; echo "- Ringkasan harian bot: $r" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Kirim ringkasan ke Telegram
         if: success() && env.SKIP != '1'
         continue-on-error: true

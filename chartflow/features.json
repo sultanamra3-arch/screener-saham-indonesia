@@ -2,6 +2,13 @@
  "_info": "Daftar fitur untuk pemeriksaan halaman depan chartflow.my.id (scripts/check_landing.py). Setiap menambah/menghapus fitur: ubah daftar ini, halaman depan, dan chartflow/public/changes.json di commit yang sama.",
  "active": [
   {
+   "name": "Bot Telegram: portofolio, alarm, dividen, Flo, ringkasan harian",
+   "mention": [
+    "ringkasan watchlist harian",
+    "kalender dividen"
+   ]
+  },
+  {
    "name": "Screening lewat bot Telegram",
    "mention": [
     "Screening lewat Telegram",

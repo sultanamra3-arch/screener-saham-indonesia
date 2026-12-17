@@ -1,6 +1,11 @@
 [
  {
   "d": "2026-12-17",
+  "t": "🤖 Bot Telegram: portofolio, alarm, dividen, Flo, ringkasan harian",
+  "x": "Di /screen kini ada 💼 Portofolio (status tiap posisi menurut aturan), 🔔 alarm harga sekali ketuk, 📅 kalender dividen 7 hari, 🫧 Tanya Flo, dan ringkasan watchlist harian yang bisa dinyalakan di ⚙️ Saringan; pengguna juga diingatkan 3 hari sebelum kode akses habis."
+ },
+ {
+  "d": "2026-12-17",
   "t": "🤖 Screening Telegram kini juga AS dan Kripto",
   "x": "Di /screen bot ChartFlow kini ada tombol pasar BEI, AS, dan Kripto: 8 metode untuk saham AS, Momentum 90 hari dan peringkat kenaikan 90 hari untuk 50 koin kripto (berisiko sangat tinggi), plus watchlist per pasar; ketik kode seperti AAPL atau BTC untuk detailnya."
  },

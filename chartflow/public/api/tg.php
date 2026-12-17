@@ -5,6 +5,9 @@ require __DIR__ . '/screen_bot.php';
 require __DIR__ . '/admin_bot.php';
 if (!hash_equals(CF_HOOK_SECRET, $_SERVER['HTTP_X_TELEGRAM_BOT_API_SECRET_TOKEN'] ?? '')) { http_response_code(403); exit; }
 $u = json_decode((string)file_get_contents('php://input'), true) ?: [];
+define('TG_WEBHOOK', true);
+register_shutdown_function('tg_flush');
+$GLOBALS['CB_OLD'] = isset($u['callback_query']['message']['date']) && (int)$u['callback_query']['message']['date'] < time() - 47 * 3600;
 const SITE = 'https://chartflow.my.id';
 
 function wa_link(string $contact, string $text): ?string {

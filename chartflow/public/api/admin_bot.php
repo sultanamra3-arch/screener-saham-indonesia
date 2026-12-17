@@ -27,7 +27,49 @@ function adm_home(array $db): array {
     return [$t, [
         [adm_btn('🔎 Screening', 'a:scr'), adm_btn("👥 Pengguna ($act)", 'a:ul:a:0')],
         [adm_btn('➕ Kode baru', 'a:k'), adm_btn('📨 Permintaan' . ($np ? " ($np)" : ''), 'a:q')],
+        [adm_btn('📈 Statistik', 'a:st')],
     ]];
+}
+
+function adm_stats(array $db): array {
+    $now = now(); $w = 7 * 86400;
+    $c = $db['codes'] ?? []; $act = []; $n = ['exp' => 0, 'rev' => 0];
+    foreach ($c as $k => $v) { $s = adm_state($v); if ($s === 'active') $act[$k] = $v; elseif ($s === 'expired') $n['exp']++; else $n['rev']++; }
+    $seen7 = count(array_filter($act, function ($v) use ($now, $w) { return ($v['seen'] ?? 0) > $now - $w; }));
+    $app = count(array_filter($act, 'app_active'));
+    $tgl = count(array_filter($act, function ($v) { return !empty($v['tg']); }));
+    $bot = 0; foreach ($db['scrseen'] ?? [] as $t) if ($t > $now - $w) $bot++;
+    $wd = count(array_filter($act, function ($v) { return !empty($v['wd']); }));
+    $alarms = 0; foreach ($db['alarms'] ?? [] as $l) $alarms += count($l);
+    $never = array_filter($act, function ($v) { return empty($v['seen']); });
+    $soon = array_filter($act, function ($v) use ($now) { return ($v['exp'] ?? 0) < $now + 7 * 86400; });
+    uasort($soon, function ($x, $y) { return ($x['exp'] ?? 0) <=> ($y['exp'] ?? 0); });
+    $flo = (($db['flo']['day'] ?? '') === (new DateTime('now', new DateTimeZone('Asia/Jakarta')))->format('Y-m-d')) ? (int)($db['flo']['all'] ?? 0) : 0;
+    $t = "📈 <b>Statistik ChartFlow</b>
+
+<b>Akun</b>: " . count($act) . ' aktif · ' . $n['exp'] . ' habis · ' . $n['rev'] . ' dicabut'
+        . "
+Aktif 7 hari terakhir: <b>$seen7</b> dari " . count($act)
+        . "
+Aplikasi Android aktif: $app
+Telegram terhubung: $tgl
+Memakai bot (7 hari): $bot chat"
+        . "
+Ringkasan watchlist harian: $wd akun
+Alarm harga aktif: $alarms
+Pertanyaan Flo hari ini: $flo";
+    if ($never) $t .= "
+
+<b>Belum pernah masuk</b> (" . count($never) . '): ' . h(implode(', ', array_map(function ($v) { return (string)($v['name'] ?? '?'); }, array_slice($never, 0, 15))));
+    $kb = [];
+    if ($soon) {
+        $t .= "
+
+<b>Habis ≤ 7 hari</b> (" . count($soon) . '):';
+        foreach (array_slice($soon, 0, 8, true) as $k => $v) $kb[] = [adm_btn('⏳ ' . mb_substr((string)($v['name'] ?? $k), 0, 22) . ' · ' . fmt_date((int)$v['exp']), "a:u:$k:a:0")];
+    }
+    $kb[] = [adm_btn('🔄 Muat ulang', 'a:st'), adm_btn('🏠 Panel', 'a:home')];
+    return [$t, $kb];
 }
 
 function adm_list(array $db, string $f, int $pg): array {
@@ -123,8 +165,8 @@ function adm_ask($cid, string $q, string $placeholder): void {
         'reply_markup' => ['force_reply' => true, 'input_field_placeholder' => $placeholder]]);
 }
 function adm_view($cid, int $msg, array $v): void {
-    if ($msg && function_exists('scr_edit')) { scr_edit($cid, $msg, $v); return; }
-    tg('sendMessage', ['chat_id' => $cid, 'text' => $v[0], 'parse_mode' => 'HTML', 'disable_web_page_preview' => true,
+    if ($msg) { scr_edit($cid, $msg, $v); return; }
+    tg_reply('sendMessage', ['chat_id' => $cid, 'text' => $v[0], 'parse_mode' => 'HTML', 'disable_web_page_preview' => true,
         'reply_markup' => ['inline_keyboard' => $v[1]]]);
 }
 
@@ -133,7 +175,7 @@ function adm_handle_callback(array $q): void {
     $cid = $q['message']['chat']['id'] ?? null; $msg = (int)($q['message']['message_id'] ?? 0);
     if (!adm_is($cid)) { tg('answerCallbackQuery', ['callback_query_id' => $q['id']]); return; }
     $p = explode(':', (string)($q['data'] ?? '')); $a = $p[1] ?? 'home';
-    $ans = function (string $t = '') use ($q) { tg('answerCallbackQuery', ['callback_query_id' => $q['id']] + ($t !== '' ? ['text' => $t] : [])); };
+    $ans = function (string $t = '') use ($q) { tg_later('answerCallbackQuery', ['callback_query_id' => $q['id']] + ($t !== '' ? ['text' => $t] : [])); };
     $c = (string)($p[2] ?? ''); $f = (string)($p[3] ?? 'a'); $pg = (int)($p[4] ?? 0);
 
     if ($a === 'scr') {   // menu screening (screen_bot.php)
@@ -215,6 +257,7 @@ function adm_handle_callback(array $q): void {
         case 'u': case 'x': case 'r': case 'o': case 'cy': case 'on': case 'dy': $v = adm_user($db, $c, $f, $pg, $note); break;
         case 'c': case 'd': $v = adm_confirm($db, $a, $c, $f, $pg); break;
         case 'k': $v = adm_new_menu(); break;
+        case 'st': $v = adm_stats($db); break;
         default: $v = adm_home($db);
     }
     adm_view($cid, $msg, $v);
