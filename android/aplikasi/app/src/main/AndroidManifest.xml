@@ -35,7 +35,7 @@
             <meta-data android:name="android.app.shortcuts" android:resource="@xml/pintasan" />
         </activity>
 
-        <!-- APK 2.5: widget layar utama -->
+        <!-- APK 2.5 (tampilan baru 2.7): widget layar utama -->
         <receiver android:name=".Widget" android:exported="true" android:label="ChartFlow">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />

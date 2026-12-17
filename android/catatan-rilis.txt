@@ -1,6 +1,6 @@
 # Catatan rilis APK berikutnya: satu poin per baris (maks. 6), ditampilkan di jendela "Versi baru" aplikasi lama.
 # Baris yang diawali # diabaikan. Perbarui sebelum menjalankan workflow "Bangun APK ChartFlow".
-Notifikasi instan: alarm harga, peringatan portofolio, dan Di area beli langsung muncul di HP, tidak menunggu 15 menit
-Widget layar utama: kondisi pasar, Di area beli, dan watchlist Anda
+Widget tampil baru: kotak kondisi pasar berwarna, Di area beli per pasar, watchlist dengan perubahan harga, dan tombol ↻
+Notifikasi instan: alarm harga, peringatan portofolio, dan Di area beli langsung muncul di HP
 Pintasan ikon: tekan lama ikon ChartFlow untuk langsung ke Di area beli, Portofolio, Sinyal, atau Kripto
 Kunci sidik jari/PIN HP (nyalakan di ⚙️ Pengaturan)

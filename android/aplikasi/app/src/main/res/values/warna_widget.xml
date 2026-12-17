@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- APK 2.7: warna widget (versi gelap di values-night) -->
+<resources>
+    <color name="w_latar">#FFFFFFFF</color>
+    <color name="w_tepi">#FFE3E8F0</color>
+    <color name="w_tinta">#FF17202D</color>
+    <color name="w_redup">#FF6E7887</color>
+    <color name="w_kotak">#FFF3F6FB</color>
+    <color name="w_garis">#FFE8ECF3</color>
+    <color name="w_biru">#FF2F5BEA</color>
+    <color name="w_baik">#FF12935A</color>
+    <color name="w_waspada">#FFB86F00</color>
+    <color name="w_buruk">#FFD33A3A</color>
+    <color name="w_baik_bg">#FFE2F4EA</color>
+    <color name="w_waspada_bg">#FFFDF1D6</color>
+    <color name="w_buruk_bg">#FFFCE3E3</color>
+</resources>

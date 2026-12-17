@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="w_latar">#FF1A202B</color>
+    <color name="w_tepi">#FF2A3240</color>
+    <color name="w_tinta">#FFEEF2F7</color>
+    <color name="w_redup">#FF9AA5B5</color>
+    <color name="w_kotak">#FF242C39</color>
+    <color name="w_garis">#FF2C3544</color>
+    <color name="w_biru">#FF7C9BFF</color>
+    <color name="w_baik">#FF4CCB8C</color>
+    <color name="w_waspada">#FFF0B44C</color>
+    <color name="w_buruk">#FFFF7A7A</color>
+    <color name="w_baik_bg">#FF163527</color>
+    <color name="w_waspada_bg">#FF382D14</color>
+    <color name="w_buruk_bg">#FF3D2024</color>
+</resources>
