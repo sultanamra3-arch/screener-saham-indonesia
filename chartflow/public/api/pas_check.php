@@ -44,7 +44,7 @@ $MAX = 8;
 $sent = 0; $app = 0; $users = 0;
 foreach ($db['codes'] as $code => $c) {
     if (empty($c['pasn'][$m]) || ($c['status'] ?? '') !== 'active' || ($c['exp'] ?? 0) < now()) continue;
-    $toApp = app_active($c); $toTg = !empty($c['tg']);
+    $toApp = app_active($c); $toTg = tg_on($c, 'pas');
     if (!$toApp && !$toTg) continue;
     $users++;
     $own = is_owner($c);

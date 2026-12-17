@@ -82,7 +82,16 @@ jobs:
           ver=$(grep -m1 versionName android/aplikasi/app/build.gradle | tr -d "' " | sed 's/versionName//')
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add chartflow/public/download/ChartFlow.apk
+          code=$(grep -m1 versionCode android/aplikasi/app/build.gradle | tr -dc '0-9')
+          # versi.json: aplikasi lama menawarkan pembaruan bila versi ini lebih baru (scripts/build_chartflow_app.py, UPD_JS)
+          python3 - "$ver" "$code" <<'PY'
+          import json, sys, datetime, pathlib
+          notes = [l.strip("-• ").strip() for l in pathlib.Path("android/catatan-rilis.txt").read_text(encoding="utf-8").splitlines()
+                   if l.strip() and not l.startswith("#")] if pathlib.Path("android/catatan-rilis.txt").exists() else []
+          json.dump({"v": sys.argv[1], "code": int(sys.argv[2] or 0), "date": datetime.date.today().isoformat(), "notes": notes[:6]},
+                    open("chartflow/public/download/versi.json", "w"), ensure_ascii=False)
+          PY
+          git add chartflow/public/download/ChartFlow.apk chartflow/public/download/versi.json
           if git diff --cached --quiet; then echo "APK tidak berubah"; exit 0; fi
           git commit -m "APK ChartFlow $ver (dibangun & ditandatangani otomatis)"
           git push

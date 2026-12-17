@@ -113,7 +113,7 @@ function scr_px($v, string $mk = 'id'): string {
     if ($v === null || $v === '') return '–';
     $v = (float)$v;
     if ($mk === 'us') return '$' . number_format($v, 2, ',', '.');
-    if ($mk === 'kr') { $d = $v >= 1000 ? 0 : ($v >= 10 ? 2 : ($v >= 1 ? 3 : 6)); return 'Rp' . rtrim(rtrim(number_format($v, $d, ',', '.'), '0'), ','); }
+    if ($mk === 'kr') { $d = $v >= 1000 ? 0 : ($v >= 10 ? 2 : ($v >= 1 ? 3 : 6)); $x = number_format($v, $d, ',', '.'); return 'Rp' . ($d ? rtrim(rtrim($x, '0'), ',') : $x); }
     return 'Rp' . number_format($v, 0, ',', '.');
 }
 function scr_rp($v): string { return scr_px($v, 'id'); }
@@ -238,6 +238,7 @@ function scr_menu(array $ctx, array $pf): array {
     $kb[] = $mk === 'kr' ? [scr_btn('🫧 Tanya Flo', 's:fl'), scr_btn('⚙️ Saringan', 's:f')]
         : [scr_btn('🔔 Alarm saya', 's:al'), scr_btn('📅 Dividen', 's:dv')];
     if ($mk !== 'kr') $kb[] = [scr_btn('🫧 Tanya Flo', 's:fl'), scr_btn('⚙️ Saringan', 's:f')];
+    if ($ctx['code']) $kb[] = [scr_btn('🔔 Notifikasi', 's:nt')];
     if (!empty($ctx['admin'])) $kb[] = [scr_btn('🛠️ Panel pengelola', 'a:home')];
     return [$t, $kb];
 }
@@ -389,9 +390,10 @@ function scr_detail(array $ctx, string $mk, string $tk, string $back = 'menu', i
         if (!empty($o['hsc'])) $t .= "\n\n⚠️ Masuk daftar HSC BEI: dikeluarkan dari perhitungan IHSG, tetap bisa diperdagangkan; harga bisa bergerak tidak wajar.";
     }
     $t .= "\n" . scr_note($ctx, false, $mk);
-    $r = [['text' => '📊 Buka di ChartFlow', 'url' => SCR_SITE . '/app/' . SCR_DIR[$mk] . '/']];
+    $r = [['text' => '📊 Buka di ChartFlow', 'url' => SCR_SITE . '/app/' . SCR_DIR[$mk] . '/#t=' . rawurlencode($tk)]];
     if ($ctx['code']) $r[] = scr_btn(in_array($tk, scr_stars($ctx, $mk), true) ? '✩ Hapus dari watchlist' : '⭐ Watchlist', "s:st:$mk:$tk:$back:$pg");
     $r2 = [];
+    if ($ctx['code']) $r2[] = scr_btn('✅ Sudah beli', "s:b:$mk:$tk:$back:$pg");
     if ($ctx['code'] && $mk !== 'kr') $r2[] = scr_btn('🔔 Alarm', "s:al:$mk:$tk:$back:$pg");
     $r2[] = scr_btn('🫧 Tanya Flo', 's:fl');
     $bk = $back === 'pf' ? ['◀️ Kembali ke Portofolio', 's:pf'] : ($back === 'dv' ? ['◀️ Kembali ke Dividen', 's:dv'] : null);
@@ -410,8 +412,6 @@ function scr_filters(array $pf, ?array $db = null, ?array $ctx = null): array {
         $kb[] = [scr_btn(($pf['liq'] === 'L' ? '● ' : '') . 'Likuid', 's:f:liq:L'), scr_btn(($pf['liq'] === 'LK' ? '● ' : '') . '+ Kurang likuid', 's:f:liq:LK'), scr_btn(($pf['liq'] === 'ALL' ? '● ' : '') . 'Semua', 's:f:liq:ALL')];
         $kb[] = [scr_btn($on($pf['syr'], 'Hanya syariah'), 's:f:syr'), scr_btn($on($pf['nohsc'], 'Tanpa HSC'), 's:f:hsc')];
     }
-    if ($ctx && $ctx['code'] && $db !== null)
-        $kb[] = [scr_btn((!empty($db['codes'][$ctx['code']]['wd'][$pf['mk']]) ? '✅ ' : '☐ ') . 'Ringkasan watchlist harian (' . SCR_MK[$pf['mk']] . ')', 's:wd')];
     $kb[] = [scr_btn('🏷️ ' . ($pf['mk'] === 'kr' ? 'Kategori' : 'Sektor') . ': ' . ($pf['sec'] !== '' ? scr_sec_name($pf['sec']) : 'semua'), 's:f:sec'), scr_btn('✅ Selesai', 's:menu')];
     return [$t, $kb];
 }
@@ -481,7 +481,7 @@ function scr_handle_callback(array $q): void {
     if (!$ctx) { db_close($fh); $ans('Kode akses tidak aktif.'); if ($cid) scr_denied($cid); return; }
     $pf = scr_prefs($db, $cid); $a = $p[1] ?? 'menu'; $save = false;
     if (now() - (int)($db['scrseen'][(string)$cid] ?? 0) > 21600) { $db['scrseen'][(string)$cid] = now(); db_save($fh, $db); [$fh, $db] = db_open(); }   // untuk 📈 Statistik
-    if (in_array($a, ['pf', 'dv', 'al', 'aa', 'ax', 'ah', 'fl', 'wd', 'rq'], true)) {   // bot_more.php
+    if (in_array($a, ['pf', 'dv', 'al', 'aa', 'ax', 'ah', 'fl', 'rq', 'b', 'bm', 'sj', 'nt'], true)) {   // bot_more.php
         db_close($fh);
         $v = more_callback($q, $p, $ctx, $pf, $cid, $ans);
         if ($v) scr_edit($cid, $msg, $v);

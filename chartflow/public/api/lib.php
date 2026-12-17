@@ -115,6 +115,8 @@ function tg(string $method, array $params): ?array {
     $r = curl_exec($ch);
     return $r ? json_decode($r, true) : null;
 }
+/** Jenis peringatan Telegram yang dimatikan pengguna lewat bot (🔔 Notifikasi): alarm, porto, pas, akun. */
+function tg_on(array $c, string $kind): bool { return !empty($c['tg']) && empty($c['tgoff'][$kind]); }
 function link_tok(string $code): string { return substr(hash_hmac('sha256', $code, CF_SALT . ':tglink'), 0, 24); }
 function money_fmt(float $v, string $m): string { return $m === 'id' ? 'Rp' . number_format($v, 0, ',', '.') : '$' . number_format($v, 2, ',', '.'); }
 const CF_ALARM_MAX = 30;

@@ -25,7 +25,7 @@ $MK = $m === 'id' ? 'BEI' : 'AS';
 foreach ($db['alarms'] ?? [] as $code => $list) {
     $c = $db['codes'][$code] ?? null;
     if (!$c || ($c['status'] ?? '') !== 'active' || ($c['exp'] ?? 0) < $now) continue;
-    $toApp = app_active($c); $toTg = !empty($c['tg']);
+    $toApp = app_active($c); $toTg = tg_on($c, 'alarm');
     $keep = []; $msg = []; $fire = [];
     foreach ($list as $a) {
         if ($a['m'] !== $m) { $keep[] = $a; continue; }
@@ -79,7 +79,7 @@ $closes = function (string $t, string $since) use ($base) {
 $pkey = ($m === 'id' ? 'si' : 'ss') . '.porto';
 $psent = 0;
 foreach ($db['codes'] as $code => $c) {
-    $toApp = app_active($c); $toTg = !empty($c['tg']);
+    $toApp = app_active($c); $toTg = tg_on($c, 'porto');
     if ((!$toTg && !$toApp) || ($c['status'] ?? '') !== 'active' || ($c['exp'] ?? 0) < $now) continue;
     $uf = json_decode((string)@file_get_contents(user_file($code)), true) ?: [];
     $P = json_decode((string)($uf['data'][$pkey] ?? ''), true);

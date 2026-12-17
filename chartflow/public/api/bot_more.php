@@ -25,7 +25,7 @@ function more_porto(array $ctx, array $pf): array {
     $open = is_array($P['open'] ?? null) ? $P['open'] : [];
     $unit = $mk === 'id' ? 100 : 1;
     $t = '💼 <b>Portofolio</b> · ' . SCR_MK[$mk] . ': ' . count($open) . ' posisi' . "\n";
-    if (!$open) return [$t . "\nBelum ada posisi. Catat pembelian di tab Portofolio di website atau aplikasi.", [scr_mk_row($mk), [scr_btn('◀️ Menu', 's:menu')]]];
+    if (!$open) return [$t . "\nBelum ada posisi. Catat pembelian dari detail saham (tombol ✅ Sudah beli) atau di tab Portofolio website/aplikasi.", [scr_mk_row($mk), [scr_btn('◀️ Menu', 's:menu')]]];
     $cost = 0.0; $val = 0.0; $tks = [];
     foreach ($open as $ps) {
         $tk = (string)($ps['code'] ?? ''); $o = scr_find($mk, $tk); $buy = (float)($ps['price'] ?? 0); $qty = (float)($ps['qty'] ?? 0);
@@ -43,7 +43,7 @@ function more_porto(array $ctx, array $pf): array {
         if ($p !== null && $tgt && $p >= $tgt) $ev[] = '🎯 target ' . scr_px($tgt, $mk) . ' tercapai';
         if ($st && ($st['s'] ?? '') === 'sell') $ev[] = '🔴 tanda jual ' . (SCR_NAME[$meth] ?? $meth) . (!empty($st['rs']) ? ': ' . $st['rs'] : '');
         if ($mk === 'id' && !empty($o['hsc'])) $ev[] = '⚠️ saham HSC (di luar IHSG)';
-        $t .= "\n<b>" . h($tk) . '</b> ' . h(rtrim(rtrim(number_format($qty, 4, ',', '.'), '0'), ',')) . ' ' . ($mk === 'id' ? 'lot' : ($mk === 'kr' ? 'koin' : 'lembar'))
+        $t .= "\n<b>" . h($tk) . '</b> ' . h(rtrim(rtrim(number_format($qty, 8, ',', '.'), '0'), ',')) . ' ' . more_unit_name($mk)
             . (isset(SCR_NAME[$meth]) ? ' · ' . SCR_NAME[$meth] : '')
             . "\n    beli " . scr_px($buy, $mk) . ' → ' . scr_px($p, $mk) . ($pl !== null ? ' (' . ($pl >= 0 ? '+' : '') . scr_num($pl) . '%)' : '')
             . "\n    " . ($ev ? h(implode(' · ', $ev)) : '✅ tahan menurut aturan');
@@ -52,8 +52,110 @@ function more_porto(array $ctx, array $pf): array {
     $t .= "\n\n<b>Total</b>: modal " . scr_px($cost, $mk === 'kr' ? 'id' : $mk) . ' → ' . scr_px($val, $mk === 'kr' ? 'id' : $mk) . ' (' . ($tot >= 0 ? '+' : '') . scr_num($tot) . '%, sebelum biaya)'
         . "\n" . scr_note($ctx, false, $mk);
     $kb = scr_page_kb(array_slice($tks, 0, 20), $mk, 'pf', 0);
+    $row = [];
+    foreach (array_slice($open, 0, 12) as $ps) { if (empty($ps['code'])) continue; $row[] = scr_btn('💰 Jual ' . $ps['code'], "s:sj:$mk:" . $ps['id']); if (count($row) === 3) { $kb[] = $row; $row = []; } }
+    if ($row) $kb[] = $row;
     $kb[] = [scr_btn('◀️ Menu', 's:menu'), ['text' => '📊 Buka di ChartFlow', 'url' => SCR_SITE . '/app/' . SCR_DIR[$mk] . '/#porto']];
     return [$t, $kb];
+}
+
+// ---------- ✅ catat beli / 💰 jual dari bot (format sama dengan tab Portofolio website)
+const MORE_PMETH_KR = ['mom90' => 'Momentum 90 hari', 'btc200' => 'BTC Tren 200', 'support' => 'Beli di support', 'lain' => 'Aturan sendiri'];
+function more_unit_name(string $mk): string { return $mk === 'id' ? 'lot' : ($mk === 'kr' ? 'koin' : 'lembar'); }
+function more_today(): string { return (new DateTime('now', new DateTimeZone('Asia/Jakarta')))->format('Y-m-d'); }
+/** Ubah portofolio akun dengan kunci file; $fn(array &$P, array $data) mengembalikan pesan. */
+function more_porto_edit(string $code, string $mk, callable $fn): string {
+    $f = user_file($code); $key = MORE_PORTO[$mk];
+    if (!is_dir(dirname($f))) mkdir(dirname($f), 0750, true);
+    $fh = fopen($f, 'c+'); flock($fh, LOCK_EX);
+    $u = json_decode((string)stream_get_contents($fh), true) ?: [];
+    $P = json_decode((string)($u['data'][$key] ?? ''), true);
+    if (!is_array($P)) $P = [];
+    $P += ['open' => [], 'closed' => []];
+    $msg = $fn($P, $u['data'] ?? []);
+    $u['data'][$key] = json_encode($P, JSON_UNESCAPED_UNICODE); $u['t'] = now();
+    ftruncate($fh, 0); rewind($fh); fwrite($fh, json_encode($u, JSON_UNESCAPED_UNICODE)); fflush($fh); flock($fh, LOCK_UN); fclose($fh);
+    return $msg;
+}
+function more_fees(array $data, string $mk): array {   // [beli, jual] sebagai pecahan
+    if ($mk === 'kr') { $v = (float)str_replace(',', '.', (string)($data['kr.fee'] ?? '0.3')); return [$v / 100, $v / 100]; }
+    $c = json_decode((string)($data[$mk === 'id' ? 'si.calc' : 'ss.calc'] ?? '{}'), true) ?: [];
+    $def = $mk === 'id' ? [0.15, 0.25] : [0, 0];
+    return [(float)($c['fb'] ?? $def[0]) / 100, (float)($c['fs'] ?? $def[1]) / 100];
+}
+function more_nums(string $s, string $mk): array {   // "10 2.880" → [10, 2880]
+    $out = [];
+    foreach (preg_split('/[\s;\/x]+/i', trim($s)) as $w) { if ($w === '') continue; $v = more_parse_price($w, $mk === 'id' ? 'id' : 'us'); if ($v !== null) $out[] = $v; }
+    return $out;
+}
+function more_buy_menu(array $ctx, string $mk, string $tk, string $back, int $pg): array {
+    if (!$ctx['code']) return more_need_code();
+    $o = scr_find($mk, $tk); if (!$o) return scr_menu($ctx, ['mk' => $mk, 'liq' => 'L', 'syr' => false, 'nohsc' => false, 'sec' => '']);
+    $ly = array_values(array_filter(scr_methods($mk), function ($m) use ($o) { return scr_layak($o, $m); }));
+    $opts = $mk === 'kr' ? MORE_PMETH_KR : (array_intersect_key(SCR_NAME, array_flip(SCR_ORDER)) + ['lain' => 'Campuran / aturan sendiri']);
+    $kb = []; $row = [];
+    foreach ($opts as $mid => $nm) {
+        $row[] = scr_btn((in_array($mid, $ly, true) ? '🟢 ' : '') . $nm, "s:bm:$mk:$tk:$mid");
+        if (count($row) === 2) { $kb[] = $row; $row = []; }
+    }
+    if ($row) $kb[] = $row;
+    $kb[] = [scr_btn('◀️ Batal', "s:d:$mk:$tk:$back:$pg")];
+    return ['✅ <b>Catat pembelian ' . h($tk) . '</b> · ' . SCR_MK[$mk] . "\nHarga sekarang " . scr_px($o['price'] ?? null, $mk) . ".\n\nPilih metode yang Anda pakai (🟢 = metode yang sedang " . scr_label($ctx) . '). Aturan jual dan peringatan portofolio mengikuti metode ini.', $kb];
+}
+function more_do_buy(array $ctx, string $mk, string $tk, string $mid, string $txt): array {
+    $o = scr_find($mk, $tk); $n = more_nums($txt, $mk);
+    if (!$o || !$n || !($n[0] > 0)) return ['Jumlah tidak terbaca. Contoh: <code>' . ($mk === 'id' ? '10 2880' : ($mk === 'kr' ? '0.05 830000000' : '5 185.50')) . '</code> (jumlah lalu harga; harga boleh dikosongkan).', [[scr_btn('✅ Coba lagi', "s:bm:$mk:$tk:$mid")]]];
+    $qty = $mk === 'kr' ? round($n[0], 8) : ($mk === 'id' ? floor($n[0]) : round($n[0], 4));
+    $price = $n[1] ?? (float)$o['price'];
+    if (!($qty > 0) || !($price > 0)) return ['Jumlah atau harga tidak valid.', [[scr_btn('✅ Coba lagi', "s:bm:$mk:$tk:$mid")]]];
+    more_porto_edit($ctx['code'], $mk, function (array &$P) use ($mk, $tk, $mid, $qty, $price) {
+        $P['open'][] = $mk === 'kr'
+            ? ['id' => (int)round(microtime(true) * 1000), 'code' => $tk, 'date' => more_today(), 'price' => $price, 'qty' => $qty, 'method' => $mid, 'stop' => null, 'target' => null, 'note' => 'dicatat dari bot Telegram']
+            : ['id' => base_convert((string)(int)round(microtime(true) * 1000), 10, 36), 'code' => $tk, 'price' => $price, 'qty' => $qty, 'date' => more_today(), 'method' => $mid, 'stop' => null, 'target' => null, 'dps' => null, 'why' => 'dicatat dari bot Telegram'];
+        return '';
+    });
+    $v = more_porto($ctx, ['mk' => $mk] + scr_prefs([], 0));
+    $v[0] = '✅ Tercatat: beli <b>' . h($tk) . '</b> ' . h(rtrim(rtrim(number_format($qty, 8, ',', '.'), '0'), ',')) . ' ' . more_unit_name($mk) . ' @ ' . scr_px($price, $mk) . "\n\n" . $v[0];
+    return $v;
+}
+function more_sell_ask_text(string $mk, array $ps): string {
+    $o = scr_find($mk, (string)$ps['code']);
+    return '💰 <b>Catat penjualan ' . h((string)$ps['code']) . '</b> (' . h(rtrim(rtrim(number_format((float)$ps['qty'], 8, ',', '.'), '0'), ',')) . ' ' . more_unit_name($mk) . ' @ ' . scr_px($ps['price'] ?? null, $mk) . ")\n"
+        . 'Ketik harga jual, lalu jumlah bila hanya sebagian. Contoh: <code>' . ($mk === 'id' ? '3100' : '190') . '</code> (semua) atau <code>' . ($mk === 'id' ? '3100 5' : '190 2') . '</code> (sebagian).'
+        . "\nKosongkan harga dengan mengetik <code>0</code> untuk memakai harga sekarang " . scr_px($o['price'] ?? null, $mk) . '.';
+}
+function more_do_sell(array $ctx, string $mk, string $id, string $txt): array {
+    $n = more_nums($txt, $mk); $res = ['err' => 'Posisi tidak ditemukan (mungkin sudah dijual).'];
+    more_porto_edit($ctx['code'], $mk, function (array &$P, array $data) use ($mk, $id, $n, &$res) {
+        foreach ($P['open'] as $i => $x) {
+            if ((string)($x['id'] ?? '') !== $id) continue;
+            $o = scr_find($mk, (string)$x['code']);
+            $sp = (!$n || !($n[0] > 0)) ? (float)($o['price'] ?? 0) : $n[0];
+            $q = isset($n[1]) && $n[1] > 0 ? min((float)$x['qty'], $mk === 'id' ? floor($n[1]) : $n[1]) : (float)$x['qty'];
+            if (!($sp > 0) || !($q > 0)) { $res = ['err' => 'Harga atau jumlah tidak valid.']; return ''; }
+            [$fb, $fs] = more_fees($data, $mk); $unit = $mk === 'id' ? 100 : 1; $sh = $q * $unit;
+            $cost = $sh * (float)$x['price'] * (1 + $fb); $pl = $sh * $sp * (1 - $fs) - $cost;
+            $part = $q < (float)$x['qty'] ? (float)$x['qty'] : null;
+            if ($mk === 'kr') {
+                $P['closed'][] = ['code' => $x['code'], 'date' => $x['date'] ?? null, 'price' => $x['price'], 'qty' => $q, 'method' => $x['method'] ?? 'lain', 'note' => $x['note'] ?? '',
+                    'sdate' => more_today(), 'sprice' => $sp, 'snote' => 'dicatat dari bot Telegram', 'ret' => ($sp * (1 - $fs) / (float)$x['price'] - 1) * 100, 'pl' => $pl, 'part' => $part];
+            } else {
+                $days = !empty($x['date']) ? (int)round((strtotime(more_today()) - strtotime((string)$x['date'])) / 86400) : null;
+                $P['closed'][] = array_merge($x, ['note' => 'dicatat dari bot Telegram', 'id' => (string)$x['id'] . ($part ? '-' . base_convert((string)time(), 10, 36) : ''), 'qty' => $q,
+                    'sp' => $sp, 'sd' => more_today(), 'pl' => $pl, 'plp' => $cost ? $pl / $cost * 100 : 0, 'part' => $part, 'days' => $days]);
+            }
+            if ($part) $P['open'][$i]['qty'] = round((float)$x['qty'] - $q, 4); else array_splice($P['open'], $i, 1);
+            $res = ['tk' => (string)$x['code'], 'q' => $q, 'sp' => $sp, 'pl' => $pl, 'plp' => $cost ? $pl / $cost * 100 : 0, 'part' => $part];
+            return '';
+        }
+        return '';
+    });
+    if (isset($res['err'])) return [$res['err'], [[scr_btn('💼 Portofolio', 's:pf')]]];
+    $v = more_porto($ctx, ['mk' => $mk] + scr_prefs([], 0));
+    $v[0] = '💰 Tercatat: jual <b>' . h($res['tk']) . '</b> ' . h(rtrim(rtrim(number_format($res['q'], 8, ',', '.'), '0'), ',')) . ' ' . more_unit_name($mk) . ' @ ' . scr_px($res['sp'], $mk)
+        . "\nUntung/rugi " . ($res['pl'] >= 0 ? '+' : '') . scr_px(abs($res['pl']), $mk === 'kr' ? 'id' : $mk) . ' (' . ($res['plp'] >= 0 ? '+' : '') . scr_num($res['plp']) . '%, setelah biaya)'
+        . ($res['pl'] < 0 ? ' rugi' : '') . ($res['part'] ? ' · sisanya tetap di portofolio' : '') . "\n\n" . $v[0];
+    return $v;
 }
 
 // ---------- 🔔 alarm harga (disimpan di db['alarms'][kode], dicek alarm_check.php)
@@ -236,6 +338,8 @@ function more_handle_wait(array $m): bool {
         more_flo_answer($cid, $ctx, $pf, $q);
         return true;
     }
+    if (($w['k'] ?? '') === 'beli' && $ctx['code']) { db_save($fh, $db); scr_send($cid, more_do_buy($ctx, scr_mk((string)$w['mk']), (string)$w['tk'], (string)$w['mid'], $txt)); return true; }
+    if (($w['k'] ?? '') === 'jual' && $ctx['code']) { db_save($fh, $db); scr_send($cid, more_do_sell($ctx, scr_mk((string)$w['mk']), (string)$w['id'], $txt)); return true; }
     if (($w['k'] ?? '') === 'alarm') {
         $mk = scr_mk((string)$w['mk']); $tk = (string)$w['tk'];
         $p = more_parse_price($txt, $mk); $o = scr_find($mk, $tk);
@@ -276,16 +380,47 @@ function more_callback(array $q, array $p, array $ctx, array $pf, $cid, callable
             $o = scr_find($mk, $tk);
             more_ask($cid, '✍️ Ketik harga alarm untuk <b>' . h($tk) . '</b> (sekarang ' . scr_px($o['price'] ?? null, $mk) . '), mis. <code>' . ($mk === 'id' ? '4500' : '185.50') . '</code>.' . "\n" . 'Di bawah harga sekarang = alarm turun, di atas = alarm naik.', 'Harga');
             return [];
+        case 'b':    // ✅ sudah beli: pilih metode
+            $ans(); return more_buy_menu($ctx, scr_mk((string)($p[2] ?? 'id')), (string)($p[3] ?? ''), (string)($p[4] ?? 'menu'), (int)($p[5] ?? 0));
+        case 'bm':   // metode dipilih: minta jumlah & harga
+            if (!$ctx['code']) { $ans(); return more_need_code(); }
+            $mk = scr_mk((string)($p[2] ?? 'id')); $tk = (string)($p[3] ?? ''); $mid = (string)($p[4] ?? 'lain'); $o = scr_find($mk, $tk);
+            [$fh, $db] = db_open(); more_set_wait($db, $cid, ['k' => 'beli', 'mk' => $mk, 'tk' => $tk, 'mid' => $mid]); db_save($fh, $db); $ans();
+            more_ask($cid, '✍️ Ketik <b>jumlah ' . more_unit_name($mk) . '</b> lalu <b>harga beli</b> ' . h($tk) . ', mis. <code>' . ($mk === 'id' ? '10 ' . (int)($o['price'] ?? 1000) : ($mk === 'kr' ? '0.05 ' . (int)($o['price'] ?? 1) : '5 ' . ($o['price'] ?? 100))) . '</code>.' . "\n" . 'Harga boleh dikosongkan = harga sekarang ' . scr_px($o['price'] ?? null, $mk) . '.', 'Jumlah dan harga');
+            return [];
+        case 'sj':   // 💰 jual: minta harga (dan jumlah)
+            if (!$ctx['code']) { $ans(); return more_need_code(); }
+            $mk = scr_mk((string)($p[2] ?? 'id')); $id = (string)($p[3] ?? '');
+            $P = json_decode((string)(more_user($ctx['code'])['data'][MORE_PORTO[$mk]] ?? ''), true); $ps = null;
+            foreach (($P['open'] ?? []) as $x) if ((string)($x['id'] ?? '') === $id) { $ps = $x; break; }
+            if (!$ps) { $ans('Posisi tidak ditemukan'); return more_porto($ctx, $pf); }
+            [$fh, $db] = db_open(); more_set_wait($db, $cid, ['k' => 'jual', 'mk' => $mk, 'id' => $id]); db_save($fh, $db); $ans();
+            more_ask($cid, more_sell_ask_text($mk, $ps), 'Harga jual');
+            return [];
         case 'fl':   // Tanya Flo
             [$fh, $db] = db_open(); more_set_wait($db, $cid, ['k' => 'flo']); db_save($fh, $db); $ans();
             more_ask($cid, '🫧 Tulis pertanyaan Anda untuk Flo, mis. <i>kenapa BBRI belum memenuhi syarat Value?</i> atau <i>bagaimana kondisi portofolio saya?</i>', 'Pertanyaan untuk Flo');
             return [];
-        case 'wd':   // ringkasan watchlist harian (per pasar)
+        case 'nt':   // 🔔 pengaturan notifikasi Telegram
             if (!$ctx['code']) { $ans(); return more_need_code(); }
-            [$fh, $db] = db_open(); $mk = $pf['mk']; $on = empty($db['codes'][$ctx['code']]['wd'][$mk]);
-            if ($on) $db['codes'][$ctx['code']]['wd'][$mk] = 1; else unset($db['codes'][$ctx['code']]['wd'][$mk]);
-            db_save($fh, $db); $ans($on ? 'Ringkasan harian dinyalakan' : 'Ringkasan harian dimatikan');
-            return scr_filters($pf, $db, $ctx);
+            [$fh, $db] = db_open(); $code = $ctx['code']; $msg = '';
+            $k = (string)($p[2] ?? ''); $m2 = ['id' => 'id', 'us' => 'us', 'kr' => 'kripto'][(string)($p[3] ?? '')] ?? null;
+            if (in_array($k, ['alarm', 'porto', 'akun'], true)) {
+                $off = empty($db['codes'][$code]['tgoff'][$k]);
+                if ($off) $db['codes'][$code]['tgoff'][$k] = 1; else unset($db['codes'][$code]['tgoff'][$k]);
+                $msg = $off ? 'Dimatikan' : 'Dinyalakan';
+            } elseif ($k === 'pas' && $m2) {   // sama dengan setelan notifikasi Di area beli di website/aplikasi
+                $on = empty($db['codes'][$code]['pasn'][$m2]);
+                if ($on) { $db['codes'][$code]['pasn'][$m2] = 1; unset($db['codes'][$code]['tgoff']['pas']); } else unset($db['codes'][$code]['pasn'][$m2]);
+                $msg = $on ? 'Dinyalakan' : 'Dimatikan';
+            } elseif ($k === 'wd' && isset($p[3])) {
+                $mk = scr_mk((string)$p[3]); $on = empty($db['codes'][$code]['wd'][$mk]);
+                if ($on) $db['codes'][$code]['wd'][$mk] = 1; else unset($db['codes'][$code]['wd'][$mk]);
+                $msg = $on ? 'Dinyalakan' : 'Dimatikan';
+            }
+            foreach (['tgoff', 'pasn', 'wd'] as $x) if (isset($db['codes'][$code][$x]) && !$db['codes'][$code][$x]) unset($db['codes'][$code][$x]);
+            if ($msg !== '') db_save($fh, $db); else db_close($fh);
+            $ans($msg); return more_notif($db['codes'][$code] ?? []);
         case 'rq':   // minta perpanjangan
             if (!$ctx['code']) { $ans(); return more_need_code(); }
             [$fh, $db] = db_open(); $c = $db['codes'][$ctx['code']] ?? [];
@@ -298,6 +433,26 @@ function more_callback(array $q, array $p, array $ctx, array $pf, $cid, callable
             return ['🙏 Permintaan perpanjangan terkirim ke pengelola. Anda akan bisa memakai ChartFlow seperti biasa setelah diperpanjang.', [[scr_btn('🔎 Menu', 's:menu')]]];
     }
     return null;
+}
+
+// ---------- 🔔 pengaturan notifikasi Telegram
+function more_notif(array $c): array {
+    $ok = function (bool $b) { return $b ? '✅' : '☐'; };
+    $t = "🔔 <b>Notifikasi Telegram</b>\nPilih peringatan yang ingin dikirim ke chat ini. Ketuk untuk menyalakan/mematikan.\n"
+        . "\n" . $ok(empty($c['tgoff']['alarm'])) . ' Alarm harga yang Anda pasang'
+        . "\n" . $ok(empty($c['tgoff']['porto'])) . ' Portofolio: batas rugi, target, tanda jual'
+        . "\n" . $ok(!empty($c['pasn'])) . ' Saham/koin baru Di area beli'
+        . "\n" . $ok(!empty($c['wd'])) . ' Ringkasan watchlist harian'
+        . "\n" . $ok(empty($c['tgoff']['akun'])) . ' Pengingat kode akses hampir habis'
+        . "\n\n<i>Setelan Di area beli berlaku juga untuk notifikasi aplikasi Android. Notifikasi aplikasi Android lainnya tidak terpengaruh.</i>";
+    $b = function (bool $on, string $t, string $cb) { return scr_btn(($on ? '✅ ' : '☐ ') . $t, $cb); };
+    $kb = [
+        [$b(empty($c['tgoff']['alarm']), 'Alarm harga', 's:nt:alarm'), $b(empty($c['tgoff']['porto']), 'Portofolio', 's:nt:porto')],
+        [$b(!empty($c['pasn']['id']), 'Area beli BEI', 's:nt:pas:id'), $b(!empty($c['pasn']['us']), 'AS', 's:nt:pas:us'), $b(!empty($c['pasn']['kripto']), 'Kripto', 's:nt:pas:kr')],
+        [$b(!empty($c['wd']['id']), 'Ringkasan BEI', 's:nt:wd:id'), $b(!empty($c['wd']['us']), 'AS', 's:nt:wd:us'), $b(!empty($c['wd']['kr']), 'Kripto', 's:nt:wd:kr')],
+        [$b(empty($c['tgoff']['akun']), 'Pengingat akun', 's:nt:akun'), scr_btn('◀️ Menu', 's:menu')],
+    ];
+    return [$t, $kb];
 }
 
 // ---------- tugas harian (daily.php)
@@ -329,7 +484,7 @@ function more_daily_watch(array &$db, string $mk): int {
         if ($newBuy) $t .= "\n\n🟢 Baru " . ($own ? 'layak beli' : 'memenuhi syarat beli') . ': ' . implode(', ', $newBuy);
         if ($sell) $t .= "\n🔴 Tanda jual/hindari: " . implode(', ', $sell);
         if ($ex) $t .= "\n📅 Ex-date dividen ≤3 hari: " . implode(', ', $ex);
-        $t .= "\n\n<i>" . ($own ? 'Hitungan otomatis, bukan nasihat keuangan pribadi.' : 'Informasi edukasi dari aturan metode, bukan ajakan membeli atau menjual.') . ($mk === 'kr' ? ' Kripto berisiko sangat tinggi.' : '') . ' Matikan lewat /screen → ⚙️ Saringan.</i>';
+        $t .= "\n\n<i>" . ($own ? 'Hitungan otomatis, bukan nasihat keuangan pribadi.' : 'Informasi edukasi dari aturan metode, bukan ajakan membeli atau menjual.') . ($mk === 'kr' ? ' Kripto berisiko sangat tinggi.' : '') . ' Atur lewat /screen → 🔔 Notifikasi.</i>';
         $r = tg('sendMessage', ['chat_id' => $c['tg'], 'parse_mode' => 'HTML', 'disable_web_page_preview' => true, 'text' => $t,
             'reply_markup' => ['inline_keyboard' => [[scr_btn('⭐ Buka watchlist', 's:w'), scr_btn('🔎 Screening', 's:menu')]]]]);
         if (!empty($r['ok'])) { $sent++; $db['wdst'][$code][$mk] = $now; }
@@ -348,7 +503,7 @@ function more_daily_expiry(array &$db): array {
         $list[] = [$code, (string)($c['name'] ?? $code), $days];
         $txt = '⏰ Kode akses ChartFlow Anda (' . h((string)($c['name'] ?? '')) . ") berakhir dalam $days hari, pada " . fmt_date((int)$c['exp']) . ".\nTekan tombol di bawah bila ingin diperpanjang.";
         $ok = false;
-        if (!empty($c['tg'])) {
+        if (tg_on($c, 'akun')) {
             $r = tg('sendMessage', ['chat_id' => $c['tg'], 'parse_mode' => 'HTML', 'text' => $txt, 'reply_markup' => ['inline_keyboard' => [[scr_btn('🙏 Minta perpanjangan', 's:rq')]]]]);
             $ok = !empty($r['ok']);
         }

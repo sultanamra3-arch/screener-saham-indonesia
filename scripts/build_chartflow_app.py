@@ -41,6 +41,12 @@ for a, b in rep:
 if KR:
     s = (s.replace("<b>Screener Kripto</b>", "<b>ChartFlow</b>").replace('href="../icons/', 'href="icons/')
          .replace('src="../icons/', 'src="icons/').replace('register("../sw.js")', 'register("sw.js")'))
+LINK_HEAD = r"""<script>
+(function(){ var m=(location.hash||"").match(/^#t=([A-Za-z0-9.\-]{1,12})$/); if(!m) return;
+  window.CF_DEEP=decodeURIComponent(m[1]).toUpperCase();
+  try{ history.replaceState(null,"",location.pathname+location.search+"#summary"); }catch(e){} })();
+</script>
+"""
 HEAD_JS = r'''<script>
 /* ChartFlow: muat data akun dari server sebelum aplikasi berjalan */
 (function(){
@@ -264,9 +270,9 @@ ALARM_JS = r"""<dialog id="cfAl"><div class="b">
 </script>
 """
 if KR:  # alarm harga belum untuk kripto
-    s = s.replace("<style>", HEAD_JS + "<script>if(window.CF_SAFE===undefined) window.CF_SAFE=true;</script>\n<style>", 1).replace("</style>", CSS + "</style>", 1)
+    s = s.replace("<style>", LINK_HEAD + HEAD_JS + "<script>if(window.CF_SAFE===undefined) window.CF_SAFE=true;</script>\n<style>", 1).replace("</style>", CSS + "</style>", 1)
 else:
-    s = s.replace("<style>", HEAD_JS + ALARM_HEAD + "<style>", 1).replace("</style>", CSS + ALARM_CSS + "</style>", 1)
+    s = s.replace("<style>", LINK_HEAD + HEAD_JS + ALARM_HEAD + "<style>", 1).replace("</style>", CSS + ALARM_CSS + "</style>", 1)
 # ---- tombol "Pasang aplikasi": di Android langsung unduh APK
 APK_JS = r"""<dialog id="cfApk"><div class="b"><b style="font-size:17px">📲 Mengunduh ChartFlow.apk…</b>
 <ol style="margin:10px 0 0;padding-left:20px;line-height:1.6;font-size:14px"><li>Tunggu unduhan selesai, lalu ketuk <b>ChartFlow.apk</b> di notifikasi atau folder <b>Download</b>.</li>
@@ -285,8 +291,61 @@ APK_JS = r"""<dialog id="cfApk"><div class="b"><b style="font-size:17px">📲 Me
     var d=document.getElementById("cfApk"); if(d&&d.showModal) d.showModal(); },true);
 })();</script>
 """
+# Tautan langsung ke satu saham/koin: /app/<pasar>/#t=BBRI (dipakai tombol "Buka di ChartFlow" di bot Telegram)
+LINK_JS = r"""<script>
+(function(){
+  var T=window.CF_DEEP; if(!T) return;
+  var n=0, step=0;
+  function $(i){ return document.getElementById(i); }
+  function fire(el,ev){ if(el) el.dispatchEvent(new Event(ev,{bubbles:true})); }
+  var iv=setInterval(function(){ try{
+    if(++n>300){ clearInterval(iv); return; }
+    if(!document.querySelector("[data-t]")) return;   // data belum tampil
+    if(step===0){
+      step=1;
+      var all=document.querySelector('[data-ix="ALL"]'); if(all&&all.getAttribute("aria-pressed")!=="true") all.click();
+      ["syr","nohsc"].forEach(function(id){ var b=$(id); if(b&&b.getAttribute("aria-pressed")==="true") b.click(); });
+      var se=$("sector"); if(se&&se.value){ se.value=""; fire(se,"change"); }
+      var q=$("q"); if(q){ q.value=T; fire(q,"input"); }
+      return;
+    }
+    var r=document.querySelector('[data-t="'+T+'"]'); if(!r) return;
+    clearInterval(iv);
+    r.scrollIntoView({block:"center"});
+    if(r.getAttribute("aria-expanded")!=="true") r.click();
+  }catch(e){ clearInterval(iv); } },200);
+})();
+</script>
+"""
+# Aplikasi Android: tawarkan APK baru bila /download/versi.json lebih baru dari versi aplikasi (dari user agent "ChartFlowApp/x.y")
+UPD_JS = r"""<dialog id="cfUpd" style="border:none;border-radius:20px;padding:0;width:min(380px,calc(100% - 32px));background:var(--surface);color:var(--fg);box-shadow:0 30px 80px rgba(0,0,0,.3)"><div style="padding:22px;display:flex;flex-direction:column;gap:10px">
+<b style="font-size:17px" id="cfUpdT">🔄 Versi baru ChartFlow</b><div id="cfUpdN" style="font-size:14px;line-height:1.55"></div>
+<p style="font-size:13px;opacity:.75;margin:0">Unduh lalu pasang di atas aplikasi lama. Login, portofolio, dan watchlist Anda tetap aman.</p>
+<p style="display:flex;gap:8px;justify-content:flex-end;margin:6px 0 0"><button type="button" id="cfUpdL">Nanti</button><button type="button" id="cfUpdY" class="primary">⬇ Perbarui sekarang</button></p></div></dialog>
+<script>
+(function(){
+  var m=navigator.userAgent.match(/ChartFlowApp\/([0-9.]+)/); if(!m) return;
+  var cur=m[1], K="cf.updSkip";
+  function cmp(a,b){ a=String(a).split(".").map(Number); b=String(b).split(".").map(Number);
+    for(var i=0;i<Math.max(a.length,b.length);i++){ var x=a[i]||0,y=b[i]||0; if(x!==y) return x>y?1:-1; } return 0; }
+  function e(t){ return String(t).replace(/[&<>"]/g,function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
+  setTimeout(function(){
+    fetch("/download/versi.json",{cache:"no-store"}).then(function(r){ return r.ok?r.json():null; }).then(function(j){
+      if(!j||!j.v||cmp(j.v,cur)<=0) return;
+      try{ var s=JSON.parse(localStorage.getItem(K)||"{}"); if(s.v===j.v&&Date.now()-s.t<3*864e5) return; }catch(x){}
+      var d=document.getElementById("cfUpd"); if(!d||!d.showModal) return;
+      document.getElementById("cfUpdT").textContent="🔄 ChartFlow "+j.v+" tersedia";
+      document.getElementById("cfUpdN").innerHTML="Anda memakai versi "+e(cur)+"."+((j.notes&&j.notes.length)?"<br><b>Yang baru:</b><br>"+j.notes.slice(0,6).map(function(x){ return "• "+e(x); }).join("<br>"):"");
+      document.getElementById("cfUpdL").onclick=function(){ try{ localStorage.setItem(K,JSON.stringify({v:j.v,t:Date.now()})); }catch(x){} d.close(); };
+      document.getElementById("cfUpdY").onclick=function(){ d.close(); location.href="/download/ChartFlow.apk?v="+encodeURIComponent(j.v); };
+      d.showModal();
+    }).catch(function(){});
+  },2500);
+})();
+</script>
+"""
 i = s.rindex("</body>")
-s = s[:i] + BODY_JS + APK_JS + ("" if KR else ALARM_JS) + s[i:]
+s = s[:i] + BODY_JS + APK_JS + LINK_JS + UPD_JS + ("" if KR else ALARM_JS) + s[i:]
 (out / "index.html").write_text(s, encoding="utf-8")
 shutil.copy(ROOT / "sw.js", out / "sw.js")
 shutil.copytree(ROOT / "icons", out / "icons")

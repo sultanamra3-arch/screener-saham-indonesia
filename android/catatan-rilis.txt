@@ -1,0 +1,2 @@
+# Catatan rilis APK berikutnya: satu poin per baris (maks. 6), ditampilkan di jendela "Versi baru" aplikasi lama.
+# Baris yang diawali # diabaikan. Perbarui sebelum menjalankan workflow "Bangun APK ChartFlow".
