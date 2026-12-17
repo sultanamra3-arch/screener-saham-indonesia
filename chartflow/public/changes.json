@@ -1,6 +1,11 @@
 [
  {
   "d": "2026-12-17",
+  "t": "🤖 Screening Telegram kini juga AS dan Kripto",
+  "x": "Di /screen bot ChartFlow kini ada tombol pasar BEI, AS, dan Kripto: 8 metode untuk saham AS, Momentum 90 hari dan peringkat kenaikan 90 hari untuk 50 koin kripto (berisiko sangat tinggi), plus watchlist per pasar; ketik kode seperti AAPL atau BTC untuk detailnya."
+ },
+ {
+  "d": "2026-12-17",
   "t": "🤖 Screening lewat Telegram",
   "x": "Ketik /screen di bot ChartFlow untuk menyaring saham BEI dengan tombol (per metode, Di area beli, watchlist, detail saham, dan saringan yang diingat); tersedia untuk pemilik kode akses yang sudah menghubungkan Telegram."
  },

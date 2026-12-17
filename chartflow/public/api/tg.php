@@ -74,7 +74,7 @@ Alarm harga dan peringatan portofolio Anda (kena stop, target, sinyal jual) akan
     } elseif (scr_handle_text($m)) {
         // /screen atau kode saham
     } else {
-        $say("Ini bot ChartFlow. Untuk menerima alarm harga dan memakai /screen (screening BEI dengan tombol), buka https://chartflow.my.id, masuk, lalu pilih 🔔 Alarm → <b>Hubungkan Telegram</b>.\n\nSudah terhubung? Ketik /screen atau kode saham, mis. BBRI.");
+        $say("Ini bot ChartFlow. Untuk menerima alarm harga dan memakai /screen (screening BEI, AS, dan Kripto dengan tombol), buka https://chartflow.my.id, masuk, lalu pilih 🔔 Alarm → <b>Hubungkan Telegram</b>.\n\nSudah terhubung? Ketik /screen atau kode saham/koin, mis. BBRI, AAPL, atau BTC.");
     }
     exit;
 }
@@ -143,5 +143,5 @@ if ($cmd === '/daftar') {
     db_save($fh, $db);
     reply("🔑 Kode baru untuk " . h($name) . ":\n<code>$code</code>\nBerlaku sampai " . fmt_date($exp) . ".\n\n<code>" . h(share_text($code, $exp)) . "</code>");
 } else {
-    reply("<b>Perintah ChartFlow</b>\n/menu: panel dengan tombol (pengguna, perpanjang, kode baru, permintaan)\n/screen: screening BEI dengan tombol (atau ketik kode saham, mis. BBRI)\n/daftar: kode aktif, perangkat, dan aktivitas\n/nama KODE Nama: ganti nama akun\n/kode 30 Nama: buat kode baru (hari, nama)\n/perpanjang KODE 30: tambah masa berlaku\n/reset KODE: keluarkan semua perangkat kode itu\n/cabut KODE: matikan kode (data disimpan 90 hari)\n/hapus KODE: hapus permanen kode + semua datanya (permintaan penghapusan data)\n/pemilik KODE: tandai akun Anda sendiri (saran bergaya santai, " . CF_DEVICES_OWNER . " perangkat)\n\nPermintaan dari website datang otomatis dengan tombol Setujui/Tolak.");
+    reply("<b>Perintah ChartFlow</b>\n/menu: panel dengan tombol (pengguna, perpanjang, kode baru, permintaan)\n/screen: screening BEI, AS, dan Kripto dengan tombol (atau ketik kode, mis. BBRI, AAPL, BTC)\n/daftar: kode aktif, perangkat, dan aktivitas\n/nama KODE Nama: ganti nama akun\n/kode 30 Nama: buat kode baru (hari, nama)\n/perpanjang KODE 30: tambah masa berlaku\n/reset KODE: keluarkan semua perangkat kode itu\n/cabut KODE: matikan kode (data disimpan 90 hari)\n/hapus KODE: hapus permanen kode + semua datanya (permintaan penghapusan data)\n/pemilik KODE: tandai akun Anda sendiri (saran bergaya santai, " . CF_DEVICES_OWNER . " perangkat)\n\nPermintaan dari website datang otomatis dengan tombol Setujui/Tolak.");
 }
