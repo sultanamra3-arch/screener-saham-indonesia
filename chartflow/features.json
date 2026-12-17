@@ -2,6 +2,13 @@
  "_info": "Daftar fitur untuk pemeriksaan halaman depan chartflow.my.id (scripts/check_landing.py). Setiap menambah/menghapus fitur: ubah daftar ini, halaman depan, dan chartflow/public/changes.json di commit yang sama.",
  "active": [
   {
+   "name": "Screening lewat bot Telegram",
+   "mention": [
+    "Screening lewat Telegram",
+    "/screen"
+   ]
+  },
+  {
    "name": "Label HSC (di luar IHSG)",
    "mention": [
     "Label HSC",

@@ -1,6 +1,7 @@
 <?php
 // Webhook Telegram: tombol Setujui/Tolak dan perintah pengelola. Hanya chat pengelola yang dilayani.
 require __DIR__ . '/lib.php';
+require __DIR__ . '/screen_bot.php';
 if (!hash_equals(CF_HOOK_SECRET, $_SERVER['HTTP_X_TELEGRAM_BOT_API_SECRET_TOKEN'] ?? '')) { http_response_code(403); exit; }
 $u = json_decode((string)file_get_contents('php://input'), true) ?: [];
 const SITE = 'https://chartflow.my.id';
@@ -19,6 +20,7 @@ function reply(string $t, array $extra = []): void { tg('sendMessage', ['chat_id
 // ---- tombol
 if (isset($u['callback_query'])) {
     $q = $u['callback_query'];
+    if (strpos((string)($q['data'] ?? ''), 's:') === 0) { scr_handle_callback($q); exit; }   // screening (screen_bot.php)
     if ((string)($q['message']['chat']['id'] ?? '') !== (string)CF_CHAT_ID) exit;
     $p = explode(':', (string)($q['data'] ?? ''));
     [$fh, $db] = db_open();
@@ -67,13 +69,16 @@ Alarm harga dan peringatan portofolio Anda (kena stop, target, sinyal jual) akan
         foreach ($db['codes'] as $c => $v) if (($v['tg'] ?? null) == $cid) { unset($db['codes'][$c]['tg']); $n++; }
         db_save($fh, $db);
         $say($n ? 'Telegram diputus dari akun ChartFlow. Alarm tidak akan dikirim lagi.' : 'Telegram ini belum terhubung ke akun ChartFlow.');
+    } elseif (scr_handle_text($m)) {
+        // /screen atau kode saham
     } else {
-        $say("Ini bot ChartFlow. Untuk menerima alarm harga, buka https://chartflow.my.id, masuk, lalu pilih 🔔 Alarm → <b>Hubungkan Telegram</b>.");
+        $say("Ini bot ChartFlow. Untuk menerima alarm harga dan memakai /screen (screening BEI dengan tombol), buka https://chartflow.my.id, masuk, lalu pilih 🔔 Alarm → <b>Hubungkan Telegram</b>.\n\nSudah terhubung? Ketik /screen atau kode saham, mis. BBRI.");
     }
     exit;
 }
 if (!$m || (string)($m['chat']['id'] ?? '') !== (string)CF_CHAT_ID) exit;
 $t = trim((string)($m['text'] ?? ''));
+if (scr_handle_text($m)) exit;   // /screen atau kode saham
 if ($t === '' || $t[0] !== '/') exit;
 $a = preg_split('/\s+/', $t); $cmd = strtolower(explode('@', $a[0])[0]);
 
@@ -135,5 +140,5 @@ if ($cmd === '/daftar') {
     db_save($fh, $db);
     reply("🔑 Kode baru untuk " . h($name) . ":\n<code>$code</code>\nBerlaku sampai " . fmt_date($exp) . ".\n\n<code>" . h(share_text($code, $exp)) . "</code>");
 } else {
-    reply("<b>Perintah ChartFlow</b>\n/daftar: kode aktif, perangkat, dan aktivitas\n/nama KODE Nama: ganti nama akun\n/kode 30 Nama: buat kode baru (hari, nama)\n/perpanjang KODE 30: tambah masa berlaku\n/reset KODE: keluarkan semua perangkat kode itu\n/cabut KODE: matikan kode (data disimpan 90 hari)\n/hapus KODE: hapus permanen kode + semua datanya (permintaan penghapusan data)\n/pemilik KODE: tandai akun Anda sendiri (saran bergaya santai, " . CF_DEVICES_OWNER . " perangkat)\n\nPermintaan dari website datang otomatis dengan tombol Setujui/Tolak.");
+    reply("<b>Perintah ChartFlow</b>\n/screen: screening BEI dengan tombol (atau ketik kode saham, mis. BBRI)\n/daftar: kode aktif, perangkat, dan aktivitas\n/nama KODE Nama: ganti nama akun\n/kode 30 Nama: buat kode baru (hari, nama)\n/perpanjang KODE 30: tambah masa berlaku\n/reset KODE: keluarkan semua perangkat kode itu\n/cabut KODE: matikan kode (data disimpan 90 hari)\n/hapus KODE: hapus permanen kode + semua datanya (permintaan penghapusan data)\n/pemilik KODE: tandai akun Anda sendiri (saran bergaya santai, " . CF_DEVICES_OWNER . " perangkat)\n\nPermintaan dari website datang otomatis dengan tombol Setujui/Tolak.");
 }

@@ -1,6 +1,11 @@
 [
  {
   "d": "2026-12-17",
+  "t": "🤖 Screening lewat Telegram",
+  "x": "Ketik /screen di bot ChartFlow untuk menyaring saham BEI dengan tombol (per metode, Di area beli, watchlist, detail saham, dan saringan yang diingat); tersedia untuk pemilik kode akses yang sudah menghubungkan Telegram."
+ },
+ {
+  "d": "2026-12-17",
   "t": "⚠️ Label HSC untuk saham BEI",
   "x": "Saham yang masuk daftar Kepemilikan Saham Terkonsentrasi Tinggi (HSC) BEI kini diberi label ⚠️ HSC di daftar saham, sinyal, dan pesan Telegram; saham ini dikeluarkan dari perhitungan IHSG tapi tetap tampil, dan bisa disembunyikan dengan sakelar Tanpa HSC."
  },
