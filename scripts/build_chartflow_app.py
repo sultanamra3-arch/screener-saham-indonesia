@@ -231,11 +231,12 @@ ALARM_JS = r"""<dialog id="cfAl"><div class="b">
     var r=$("alRe"); if(r) r.onclick=function(e){ e.preventDefault(); load(); };
   }
   // ---- notifikasi HP (APK ChartFlow 2.4+): jembatan ChartFlowApp.notif*
+  function VER(){ try{ return parseFloat(window.ChartFlowApp&&ChartFlowApp.versi?ChartFlowApp.versi():"0")||0; }catch(e){ return 0; } }
   function HP(){ try{ return window.ChartFlowApp&&ChartFlowApp.notif?ChartFlowApp.notif():""; }catch(e){ return ""; } }
   function paintHp(){
     var st=HP(), el=$("alHp"); if(!st){ el.innerHTML=""; return; }
     var a='style="color:inherit;font-weight:700"';
-    el.innerHTML=st==="on"?'<div class="tgbox" style="background:var(--good-soft);color:var(--good)">📱 <b>Notifikasi HP menyala.</b> Alarm harga dan peringatan portofolio muncul di notifikasi HP ini (dicek tiap ±15 menit). <a href="#" id="hpOff" '+a+'>Matikan</a></div>'
+    el.innerHTML=st==="on"?'<div class="tgbox" style="background:var(--good-soft);color:var(--good)">📱 <b>Notifikasi HP menyala.</b> Alarm harga dan peringatan portofolio muncul di notifikasi HP ini '+(VER()>=2.6?'seketika setelah harga diperiksa.':'(dicek tiap ±15 menit; perbarui aplikasi ke versi 2.6 agar langsung muncul).')+' <a href="#" id="hpOff" '+a+'>Matikan</a></div>'
       :st==="blocked"?'<div class="tgbox" style="background:var(--warn-soft);color:var(--warn)">📱 Notifikasi ChartFlow diblokir di Setelan Android. <a href="#" id="hpSet" '+a+'>Buka Setelan</a></div>'
       :'<div class="tgbox" style="background:var(--sunk);color:var(--fg)">📱 <a href="#" id="hpOn" '+a+'>Nyalakan notifikasi HP</a> supaya alarm harga dan peringatan portofolio muncul di HP ini.</div>';
     var x;

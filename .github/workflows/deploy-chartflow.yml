@@ -26,6 +26,7 @@ jobs:
       TG_CHAT: ${{ secrets.TELEGRAM_CHAT_ID }}
       GEMINI_KEY: ${{ secrets.GEMINI_API_KEY }}
       GROQ_KEY: ${{ secrets.GROQ_API_KEY }}
+      FCM_SA: ${{ secrets.FCM_SERVICE_ACCOUNT }}
       SITE: https://chartflow.my.id
     steps:
       - uses: actions/checkout@v5
@@ -68,6 +69,19 @@ jobs:
           PHP
           sed -i 's/^          //' chartflow/public/_data/config.php
 
+      - name: Kunci notifikasi instan Firebase (APK 2.6)
+        if: steps.chk.outputs.ready == 'true'
+        run: |
+          # isi secret FCM_SERVICE_ACCOUNT ditulis ke _data/fcm.json (tertutup .htaccess, tidak di repo); tidak pernah dicetak
+          if [ -z "$FCM_SA" ]; then echo "- Notifikasi instan: secret FCM_SERVICE_ACCOUNT belum diisi" >> "$GITHUB_STEP_SUMMARY"; exit 0; fi
+          printf '%s' "$FCM_SA" > chartflow/public/_data/fcm.json
+          if python3 -c "import json,sys; d=json.load(open(sys.argv[1])); assert d.get('type')=='service_account' and d.get('private_key') and d.get('client_email') and d.get('project_id')" chartflow/public/_data/fcm.json 2>/dev/null; then
+            echo "- 📲 Notifikasi instan Firebase: kunci terpasang" >> "$GITHUB_STEP_SUMMARY"
+          else
+            rm -f chartflow/public/_data/fcm.json
+            echo "- ⚠ Notifikasi instan: isi secret FCM_SERVICE_ACCOUNT bukan file kunci akun layanan Firebase yang utuh" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
       - name: Kirim ke hosting lewat FTP
         if: steps.chk.outputs.ready == 'true'
         run: |
@@ -97,7 +111,7 @@ jobs:
       - name: Uji halaman
         if: steps.chk.outputs.ready == 'true'
         run: |
-          for u in / /api/me.php /app/id/ /_data/config.php /.well-known/assetlinks.json; do
+          for u in / /api/me.php /app/id/ /_data/config.php /_data/fcm.json /.well-known/assetlinks.json; do
             code=$(curl -s -o /dev/null -w "%{http_code}" "$SITE$u"); echo "- $u → $code" >> "$GITHUB_STEP_SUMMARY"
           done
           al=$(curl -s "$SITE/.well-known/assetlinks.json"); echo "$al"

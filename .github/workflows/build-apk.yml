@@ -22,6 +22,7 @@ jobs:
       KS_B64: ${{ secrets.APK_KEYSTORE_B64 }}
       KS_PASS: ${{ secrets.APK_KEYSTORE_PASS }}
       KS_ALIAS: ${{ secrets.APK_KEY_ALIAS }}
+      GSJ: ${{ secrets.GOOGLE_SERVICES_JSON }}
       TG_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
       TG_CHAT: ${{ secrets.TELEGRAM_CHAT_ID }}
       # sidik jari kunci APK ChartFlow 2.x (android/BACA-SAYA.md); kunci lain = pengguna harus hapus aplikasi dulu
@@ -44,6 +45,19 @@ jobs:
             echo "$msg"; echo "### $msg" >> "$GITHUB_STEP_SUMMARY"; /tmp/tg.sh "$msg"; exit 1
           fi
           echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/cf.keystore"
+
+      - name: Pengaturan Firebase (APK 2.6)
+        run: |
+          # isi secret GOOGLE_SERVICES_JSON → app/google-services.json (tidak di repo, tidak dicetak)
+          if [ -z "$GSJ" ]; then
+            msg="⛔ APK ChartFlow belum bisa dibangun: secret GOOGLE_SERVICES_JSON belum diisi."
+            echo "$msg"; echo "### $msg" >> "$GITHUB_STEP_SUMMARY"; /tmp/tg.sh "$msg"; exit 1
+          fi
+          printf '%s' "$GSJ" > android/aplikasi/app/google-services.json
+          if ! python3 -c "import json,sys; d=json.load(open(sys.argv[1])); assert any(c['client_info']['android_client_info']['package_name']=='id.my.chartflow.app' for c in d['client'])" android/aplikasi/app/google-services.json 2>/dev/null; then
+            msg="⛔ APK ChartFlow belum bisa dibangun: isi secret GOOGLE_SERVICES_JSON bukan google-services.json untuk paket id.my.chartflow.app."
+            echo "$msg"; echo "### $msg" >> "$GITHUB_STEP_SUMMARY"; /tmp/tg.sh "$msg"; exit 1
+          fi
 
       - uses: actions/setup-java@v4
         with:

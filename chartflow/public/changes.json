@@ -1,6 +1,11 @@
 [
  {
   "d": "2026-12-17",
+  "t": "📲 Aplikasi Android 2.6: notifikasi instan",
+  "x": "Alarm harga, peringatan portofolio, dan Di area beli kini langsung muncul di HP begitu harga selesai diperiksa, tidak lagi menunggu pemeriksaan tiap 15 menit."
+ },
+ {
+  "d": "2026-12-17",
   "t": "🤖 Bot: rekam jejak metode, alarm indikator & kripto, ringkasan grup",
   "x": "Bot ChartFlow kini menampilkan 📉 rekam jejak tiap metode (hasil uji dan sinyal yang dicatat), alarm indikator seperti tembus SMA50 atau RSI rendah, alarm harga untuk kripto (berisiko sangat tinggi), dan ringkasan harian yang bisa dikirim ke grup Telegram komunitas."
  },

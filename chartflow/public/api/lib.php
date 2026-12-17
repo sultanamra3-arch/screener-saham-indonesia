@@ -30,6 +30,7 @@ function db_save($fh, array $db): void {
     ftruncate($fh, 0); rewind($fh);
     fwrite($fh, json_encode($db, JSON_UNESCAPED_UNICODE));
     fflush($fh); flock($fh, LOCK_UN); fclose($fh);
+    if (!empty($GLOBALS['CF_PUSH'])) { $q = $GLOBALS['CF_PUSH']; $GLOBALS['CF_PUSH'] = []; require_once __DIR__ . '/fcm.php'; fcm_send_queue($db, $q); }
 }
 function db_close($fh): void { flock($fh, LOCK_UN); fclose($fh); }
 
@@ -159,5 +160,6 @@ function inbox_add(array &$db, string $code, string $k, string $title, string $t
     $list = array_values(array_filter($db['inbox'][$code] ?? [], function ($x) use ($t) { return $x['at'] > $t - CF_INBOX_DAYS * 86400; }));
     $list[] = ['n' => $n, 'at' => $t, 'k' => $k, 'title' => $title, 'text' => $text, 'url' => $url];
     $db['inbox'][$code] = array_slice($list, -CF_INBOX_MAX);
+    if (!empty($db['codes'][$code]['fcm'])) $GLOBALS['CF_PUSH'][] = [$code, end($list)];   // APK 2.6: push instan (dikirim setelah db_save)
 }
 function h(string $s): string { return htmlspecialchars($s, ENT_QUOTES, 'UTF-8'); }

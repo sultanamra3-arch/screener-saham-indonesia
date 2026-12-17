@@ -64,7 +64,7 @@ public class LauncherActivity extends Activity {
 
     static final String AWAL = "https://chartflow.my.id/app/id/";
     static final String DOMAIN = "chartflow.my.id";
-    static final String VERSI = "2.5";
+    static final String VERSI = "2.6";
     static final int MINTA_BERKAS = 1;
     static final int MINTA_NOTIF = 2;
     static final int MINTA_KUNCI = 3;

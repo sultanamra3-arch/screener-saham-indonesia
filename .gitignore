@@ -1,3 +1,6 @@
 __pycache__/
 chartflow/public/_data/config.php
 chartflow/public/_data/db.json
+chartflow/public/_data/fcm.json
+chartflow/public/_data/fcm_at.json
+android/aplikasi/app/google-services.json
