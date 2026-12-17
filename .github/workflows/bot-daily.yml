@@ -10,10 +10,12 @@ on:
     - cron: "17 1 * * 2-6"
     # Kripto: candle harian ditutup 07.00 WIB. 00:41 UTC = 07.41 WIB.
     - cron: "41 0 * * *"
+    # Laporan mingguan: Senin 00:23 UTC = 07.23 WIB.
+    - cron: "23 0 * * 1"
   workflow_dispatch:
     inputs:
       m:
-        description: "Pasar (us atau kripto)"
+        description: "Pasar (us, kripto, atau weekly)"
         default: "us"
 
 permissions:
@@ -32,7 +34,7 @@ jobs:
           HOOK=$(printf '%s' "$TG_TOKEN:chartflow-hook" | sha256sum | cut -c1-48)
           M="${{ github.event.inputs.m }}"
           if [ -z "$M" ]; then
-            case "${{ github.event.schedule }}" in "41 0 * * *") M=kripto ;; *) M=us ;; esac
+            case "${{ github.event.schedule }}" in "41 0 * * *") M=kripto ;; "23 0 * * 1") M=weekly ;; *) M=us ;; esac
           fi
           r=$(curl -s -m 120 -X POST -d "k=$HOOK&m=$M" https://chartflow.my.id/api/daily.php -w " http=%{http_code}")
           echo "$r"; echo "- $M: $r" >> "$GITHUB_STEP_SUMMARY"

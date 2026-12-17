@@ -395,6 +395,7 @@ function scr_detail(array $ctx, string $mk, string $tk, string $back = 'menu', i
     $r2 = [];
     if ($ctx['code']) $r2[] = scr_btn('✅ Sudah beli', "s:b:$mk:$tk:$back:$pg");
     if ($ctx['code'] && $mk !== 'kr') $r2[] = scr_btn('🔔 Alarm', "s:al:$mk:$tk:$back:$pg");
+    $r2[] = scr_btn('📈 Grafik', "s:g:$mk:$tk");
     $r2[] = scr_btn('🫧 Tanya Flo', 's:fl');
     $bk = $back === 'pf' ? ['◀️ Kembali ke Portofolio', 's:pf'] : ($back === 'dv' ? ['◀️ Kembali ke Dividen', 's:dv'] : null);
     if ($bk) return [$t, [$r, $r2, [scr_btn($bk[0], $bk[1])]]];
@@ -481,7 +482,7 @@ function scr_handle_callback(array $q): void {
     if (!$ctx) { db_close($fh); $ans('Kode akses tidak aktif.'); if ($cid) scr_denied($cid); return; }
     $pf = scr_prefs($db, $cid); $a = $p[1] ?? 'menu'; $save = false;
     if (now() - (int)($db['scrseen'][(string)$cid] ?? 0) > 21600) { $db['scrseen'][(string)$cid] = now(); db_save($fh, $db); [$fh, $db] = db_open(); }   // untuk 📈 Statistik
-    if (in_array($a, ['pf', 'dv', 'al', 'aa', 'ax', 'ah', 'fl', 'rq', 'b', 'bm', 'sj', 'nt'], true)) {   // bot_more.php
+    if (in_array($a, ['pf', 'dv', 'al', 'aa', 'ax', 'ah', 'fl', 'rq', 'b', 'bm', 'sj', 'nt', 'g'], true)) {   // bot_more.php
         db_close($fh);
         $v = more_callback($q, $p, $ctx, $pf, $cid, $ans);
         if ($v) scr_edit($cid, $msg, $v);
@@ -511,3 +512,4 @@ function scr_handle_callback(array $q): void {
 }
 
 require_once __DIR__ . '/bot_more.php';
+require_once __DIR__ . '/bot_extra.php';

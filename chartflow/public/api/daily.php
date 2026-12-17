@@ -5,6 +5,12 @@ require __DIR__ . '/lib.php';
 require __DIR__ . '/screen_bot.php';
 require __DIR__ . '/admin_bot.php';
 if (!hash_equals(CF_HOOK_SECRET, (string)($_POST['k'] ?? ''))) { http_response_code(403); exit; }
+if (($_POST['m'] ?? '') === 'weekly') {   // 📊 laporan mingguan: sekali per minggu (ISO)
+    [$fh, $db] = db_open(); $wk = (new DateTime('now', new DateTimeZone('Asia/Jakarta')))->format('o-W');
+    if (($db['weekly'] ?? '') === $wk) { db_close($fh); json_out(['ok' => true, 'weekly' => 'sudah dikirim ' . $wk]); }
+    $db['weekly'] = $wk; $n = ext_weekly($db); db_save($fh, $db);
+    json_out(['ok' => true, 'weekly' => $n]);
+}
 $m = ['id' => 'id', 'us' => 'us', 'kripto' => 'kr', 'kr' => 'kr'][(string)($_POST['m'] ?? '')] ?? 'id';
 $d = scr_data($m);
 $out = ['ok' => true, 'm' => $m];

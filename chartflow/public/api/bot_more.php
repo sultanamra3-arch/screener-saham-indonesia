@@ -397,6 +397,8 @@ function more_callback(array $q, array $p, array $ctx, array $pf, $cid, callable
             [$fh, $db] = db_open(); more_set_wait($db, $cid, ['k' => 'jual', 'mk' => $mk, 'id' => $id]); db_save($fh, $db); $ans();
             more_ask($cid, more_sell_ask_text($mk, $ps), 'Harga jual');
             return [];
+        case 'g':    // 📈 grafik mini (bot_extra.php)
+            $ans(); ext_chart($cid, $ctx, scr_mk((string)($p[2] ?? 'id')), (string)($p[3] ?? '')); return [];
         case 'fl':   // Tanya Flo
             [$fh, $db] = db_open(); more_set_wait($db, $cid, ['k' => 'flo']); db_save($fh, $db); $ans();
             more_ask($cid, '🫧 Tulis pertanyaan Anda untuk Flo, mis. <i>kenapa BBRI belum memenuhi syarat Value?</i> atau <i>bagaimana kondisi portofolio saya?</i>', 'Pertanyaan untuk Flo');
@@ -405,7 +407,11 @@ function more_callback(array $q, array $p, array $ctx, array $pf, $cid, callable
             if (!$ctx['code']) { $ans(); return more_need_code(); }
             [$fh, $db] = db_open(); $code = $ctx['code']; $msg = '';
             $k = (string)($p[2] ?? ''); $m2 = ['id' => 'id', 'us' => 'us', 'kr' => 'kripto'][(string)($p[3] ?? '')] ?? null;
-            if (in_array($k, ['alarm', 'porto', 'akun'], true)) {
+            if ($k === 'wk') {   // laporan mingguan: pilihan ikut (bawaan mati)
+                $on = empty($db['codes'][$code]['wk']);
+                if ($on) $db['codes'][$code]['wk'] = 1; else unset($db['codes'][$code]['wk']);
+                $msg = $on ? 'Dinyalakan' : 'Dimatikan';
+            } elseif (in_array($k, ['alarm', 'porto', 'akun'], true)) {
                 $off = empty($db['codes'][$code]['tgoff'][$k]);
                 if ($off) $db['codes'][$code]['tgoff'][$k] = 1; else unset($db['codes'][$code]['tgoff'][$k]);
                 $msg = $off ? 'Dimatikan' : 'Dinyalakan';
@@ -449,6 +455,7 @@ function more_notif(array $c): array {
         . "\n" . $ok(empty($c['tgoff']['porto'])) . ' Portofolio: batas rugi, target, tanda jual'
         . "\n🟢 Di area beli: " . $mk($c['pasn'] ?? [])
         . "\n🌅 Ringkasan watchlist harian: " . $mk($c['wd'] ?? [])
+        . "\n" . $ok(!empty($c['wk'])) . ' 📊 Laporan mingguan (Senin pagi)'
         . "\n" . $ok(empty($c['tgoff']['akun'])) . ' Pengingat kode akses hampir habis'
         . "\n📐 Metode untuk 🟢 dan 🌅: " . ($offM ? count(CF_MNAME) - count($offM) . ' dari ' . count(CF_MNAME) . ' (mati: ' . h(implode(', ', array_map(function ($m) { return CF_MNAME[$m]; }, $offM))) . ')' : 'semua 8')
         . "\n\n<i>Setelan 🟢 Di area beli dan metodenya berlaku juga untuk notifikasi aplikasi Android. Peringatan portofolio tetap dikirim untuk semua metode supaya batas rugi posisi Anda tidak terlewat.</i>";
@@ -460,7 +467,8 @@ function more_notif(array $c): array {
     ];
     $row = [];
     foreach (CF_MNAME as $id => $nm) { $row[] = $b(empty($c['tgm'][$id]), $id === 'qvalue' ? 'Q. Value' : $nm, "s:nt:m:$id"); if (count($row) === 2) { $kb[] = $row; $row = []; } }
-    $kb[] = [$b(empty($c['tgoff']['akun']), 'Pengingat akun', 's:nt:akun'), scr_btn('◀️ Menu', 's:menu')];
+    $kb[] = [$b(!empty($c['wk']), '📊 Mingguan', 's:nt:wk'), $b(empty($c['tgoff']['akun']), 'Pengingat akun', 's:nt:akun')];
+    $kb[] = [scr_btn('◀️ Menu', 's:menu')];
     return [$t, $kb];
 }
 

@@ -27,7 +27,7 @@ function adm_home(array $db): array {
     return [$t, [
         [adm_btn('🔎 Screening', 'a:scr'), adm_btn("👥 Pengguna ($act)", 'a:ul:a:0')],
         [adm_btn('➕ Kode baru', 'a:k'), adm_btn('📨 Permintaan' . ($np ? " ($np)" : ''), 'a:q')],
-        [adm_btn('📈 Statistik', 'a:st')],
+        [adm_btn('📈 Statistik', 'a:st'), adm_btn('📣 Pengumuman', 'a:an')],
     ]];
 }
 
@@ -195,6 +195,20 @@ function adm_handle_callback(array $q): void {
         $ans(); adm_ask($cid, "✍️ Balas pesan ini dengan <b>nama baru</b> untuk <code>$c</code> (" . h((string)($db['codes'][$c]['name'] ?? '')) . ").\nKetik /batal untuk membatalkan.", 'Nama baru');
         return;
     }
+    if ($a === 'an') {   // 📣 pengumuman (bot_extra.php)
+        $x = (string)($p[2] ?? '');
+        if ($x === 'y') {
+            $ans('Mengirim…'); tg_flush();
+            [$fh, $db] = db_open(); $n = ext_ann_send($db); db_save($fh, $db);
+            tg('sendMessage', ['chat_id' => $cid, 'text' => "📣 Pengumuman terkirim ke $n pengguna.", 'reply_markup' => ['inline_keyboard' => [[adm_btn('🏠 Panel', 'a:home')]]]]);
+            return;
+        }
+        [$fh, $db] = db_open();
+        if ($x === 'n') { unset($db['adm']['ann'], $db['adm']['wait']); db_save($fh, $db); $ans('Dibatalkan'); adm_view($cid, $msg, adm_home($db)); return; }
+        $db['adm']['wait'] = ['k' => 'ann', 't' => now()]; db_save($fh, $db); $ans();
+        adm_ask($cid, '📣 Balas pesan ini dengan <b>isi pengumuman</b> untuk semua pengguna yang menghubungkan Telegram (' . count(ext_recipients($db)) . " orang).\nAnda bisa melihat pratinjau dulu sebelum dikirim. Ketik /batal untuk membatalkan.", 'Isi pengumuman');
+        return;
+    }
     if ($a === 'q') {   // permintaan menunggu: kirim ulang dengan tombol Setujui/Tolak (ditangani tg.php)
         [$fh, $db] = db_open(); $pend = adm_pending($db); db_close($fh);
         $ans($pend ? count($pend) . ' permintaan dikirim ulang' : 'Tidak ada permintaan');
@@ -275,8 +289,13 @@ function adm_handle_text(array $m): bool {
     if (!$w || ($w['t'] ?? 0) < now() - ADM_WAIT) { if ($w) { unset($db['adm']['wait']); db_save($fh, $db); } else db_close($fh); return false; }
     if (preg_match('#^/batal#i', $t)) { unset($db['adm']['wait']); db_save($fh, $db); adm_view($cid, 0, ['Dibatalkan.', [[adm_btn('🏠 Panel', 'a:home')]]]); return true; }
     if ($t[0] === '/') { db_close($fh); return false; }   // perintah lain: biarkan tg.php
-    $name = trim(mb_substr($t, 0, 60));
     unset($db['adm']['wait']);
+    if (($w['k'] ?? '') === 'ann') {
+        $db['adm']['ann'] = mb_substr($t, 0, 3000); db_save($fh, $db);
+        adm_view($cid, 0, ext_ann_preview($db));
+        return true;
+    }
+    $name = trim(mb_substr($t, 0, 60));
     if (($w['k'] ?? '') === 'nama') {
         $c = (string)($w['code'] ?? '');
         if (!isset($db['codes'][$c])) { db_save($fh, $db); adm_view($cid, 0, ['Kode sudah tidak ada.', [[adm_btn('🏠 Panel', 'a:home')]]]); return true; }
