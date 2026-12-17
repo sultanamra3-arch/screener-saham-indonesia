@@ -10,6 +10,7 @@ Butuh secret TELEGRAM_BOT_TOKEN dan TELEGRAM_CHAT_ID. Jika belum diisi, pesan ha
 """
 from __future__ import annotations
 
+import hashlib
 import html
 import math
 import json
@@ -575,12 +576,30 @@ def midday(d: dict) -> str | None:
             "Untuk dipertimbangkan di sesi 2. Sinyal metode tetap final setelah bursa tutup."]
     return "\n".join(head + L + ["", f"🔗 <a href=\"{SITE}\">Buka website</a>"])
 
+def laporan_aktif(jenis: str) -> bool:
+    """Apakah pemilik masih menyalakan laporan ini (🔔 Notifikasi di bot → 📰)? Jika server tidak bisa ditanya: tetap kirim."""
+    token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+    if not token:
+        return True
+    hook = hashlib.sha256(f"{token}:chartflow-hook".encode()).hexdigest()[:48]
+    try:
+        r = requests.post("https://chartflow.my.id/api/lapor.php", data={"k": hook, "j": jenis}, timeout=15)
+        if r.status_code == 200 and r.json().get("send") is False:
+            print(f"Laporan '{jenis}' dimatikan pemilik lewat bot; tidak dikirim.")
+            return False
+    except Exception as e:  # noqa: BLE001
+        print(f"Setelan laporan tidak bisa dicek ({e}); tetap dikirim.")
+    return True
+
+
 def main():
     if "--failed" in sys.argv:
         msg = failed_message()
     else:
         d = json.loads(DATA_FILE.read_text())
         msg = weekly() if "--weekly" in sys.argv else reminder(d) if "--reminder" in sys.argv else intraday_msg(d) if os.environ.get("INTRADAY") == "1" else morning(d)
+    if msg and "--failed" not in sys.argv and "--dry-run" not in sys.argv and not laporan_aktif("lapw" if "--weekly" in sys.argv else "lapr" if "--reminder" in sys.argv else "lap_id"):
+        return
     if not msg:
         return
     if "--dry-run" in sys.argv:

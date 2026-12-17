@@ -126,6 +126,8 @@ function method_on(array $c, array $names): bool {
     return false;
 }
 /** Jenis peringatan Telegram yang dimatikan pengguna lewat bot (🔔 Notifikasi): alarm, porto, pas, akun. */
+/** Laporan screener dari GitHub Actions ke chat pemilik yang bisa dimatikan (api/lapor.php, 🔔 Notifikasi di bot). */
+const CF_LAPOR = ['lap_id', 'lap_us', 'lap_kr', 'lapw', 'lapr'];
 function tg_on(array $c, string $kind): bool { return !empty($c['tg']) && empty($c['tgoff'][$kind]); }
 function link_tok(string $code): string { return substr(hash_hmac('sha256', $code, CF_SALT . ':tglink'), 0, 24); }
 function money_fmt(float $v, string $m): string {

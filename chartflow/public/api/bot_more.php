@@ -467,7 +467,7 @@ function more_callback(array $q, array $p, array $ctx, array $pf, $cid, callable
                 $on = empty($db['codes'][$code]['wk']);
                 if ($on) $db['codes'][$code]['wk'] = 1; else unset($db['codes'][$code]['wk']);
                 $msg = $on ? 'Dinyalakan' : 'Dimatikan';
-            } elseif (in_array($k, ['alarm', 'porto', 'akun'], true)) {
+            } elseif (in_array($k, ['alarm', 'porto', 'akun'], true) || (in_array($k, CF_LAPOR, true) && (string)($db['codes'][$code]['tg'] ?? '') === (string)CF_CHAT_ID)) {
                 $off = empty($db['codes'][$code]['tgoff'][$k]);
                 if ($off) $db['codes'][$code]['tgoff'][$k] = 1; else unset($db['codes'][$code]['tgoff'][$k]);
                 $msg = $off ? 'Dimatikan' : 'Dinyalakan';
@@ -503,6 +503,7 @@ function more_callback(array $q, array $p, array $ctx, array $pf, $cid, callable
 
 // ---------- 🔔 pengaturan notifikasi Telegram
 function more_notif(array $c): array {
+    $own = (string)($c['tg'] ?? '') === (string)CF_CHAT_ID;
     $ok = function (bool $b) { return $b ? '✅' : '☐'; };
     $offM = array_keys(array_filter($c['tgm'] ?? []));
     $mk = function (array $set) { $n = []; foreach (['id' => 'BEI', 'us' => 'AS', 'kripto' => 'Kripto', 'kr' => 'Kripto'] as $k => $v) if (!empty($set[$k])) $n[] = $v; return $n ? implode(', ', array_unique($n)) : 'mati'; };
@@ -515,6 +516,13 @@ function more_notif(array $c): array {
         . "\n" . $ok(empty($c['tgoff']['akun'])) . ' Pengingat kode akses hampir habis'
         . "\n📐 Metode untuk 🟢 dan 🌅: " . ($offM ? count(CF_MNAME) - count($offM) . ' dari ' . count(CF_MNAME) . ' (mati: ' . h(implode(', ', array_map(function ($m) { return CF_MNAME[$m]; }, $offM))) . ')' : 'semua 8')
         . "\n💼 Portofolio: " . (!empty($c['pm']) ? 'hanya metode yang menyala' : 'semua metode (disarankan, supaya batas rugi tidak terlewat)')
+        . ($own ? "\n\n📰 <b>Laporan screener (khusus pemilik)</b>"
+            . "\n" . $ok(empty($c['tgoff']['lap_id'])) . ' Laporan harian BEI (sinyal beli/jual, data janggal)'
+            . "\n" . $ok(empty($c['tgoff']['lap_us'])) . ' Laporan harian AS'
+            . "\n" . $ok(empty($c['tgoff']['lap_kr'])) . ' Laporan kripto'
+            . "\n" . $ok(empty($c['tgoff']['lapw'])) . ' Kalender siklus mingguan (Senin)'
+            . "\n" . $ok(empty($c['tgoff']['lapr'])) . ' Pengingat sinyal beli sebelum bursa buka'
+            . "\n<i>Peringatan pembaruan data gagal tetap dikirim.</i>" : '')
         . "\n\n<i>Setelan 🟢 Di area beli dan metodenya berlaku juga untuk notifikasi aplikasi Android.</i>";
     $b = function (bool $on, string $t, string $cb) { return scr_btn(($on ? '✅ ' : '☐ ') . $t, $cb); };
     $kb = [
@@ -526,6 +534,10 @@ function more_notif(array $c): array {
     foreach (CF_MNAME as $id => $nm) { $row[] = $b(empty($c['tgm'][$id]), $id === 'qvalue' ? 'Q. Value' : $nm, "s:nt:m:$id"); if (count($row) === 2) { $kb[] = $row; $row = []; } }
     $kb[] = [$b(!empty($c['pm']), '💼 Porto ikut metode', 's:nt:pm')];
     $kb[] = [$b(!empty($c['wk']), '📊 Mingguan', 's:nt:wk'), $b(empty($c['tgoff']['akun']), 'Pengingat akun', 's:nt:akun')];
+    if ($own) {
+        $kb[] = [$b(empty($c['tgoff']['lap_id']), '📰 BEI', 's:nt:lap_id'), $b(empty($c['tgoff']['lap_us']), '📰 AS', 's:nt:lap_us'), $b(empty($c['tgoff']['lap_kr']), '📰 Kripto', 's:nt:lap_kr')];
+        $kb[] = [$b(empty($c['tgoff']['lapw']), '📰 Kalender mingguan', 's:nt:lapw'), $b(empty($c['tgoff']['lapr']), '📰 Pengingat sinyal', 's:nt:lapr')];
+    }
     $kb[] = [scr_btn('◀️ Menu', 's:menu')];
     return [$t, $kb];
 }
