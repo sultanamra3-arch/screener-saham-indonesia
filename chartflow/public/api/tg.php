@@ -143,5 +143,5 @@ if ($cmd === '/daftar') {
     db_save($fh, $db);
     reply("🔑 Kode baru untuk " . h($name) . ":\n<code>$code</code>\nBerlaku sampai " . fmt_date($exp) . ".\n\n<code>" . h(share_text($code, $exp)) . "</code>");
 } else {
-    reply("<b>Perintah ChartFlow</b>\n/menu: panel dengan tombol (pengguna, perpanjang, kode baru, permintaan)\n/screen: screening BEI, AS, dan Kripto dengan tombol (atau ketik kode, mis. BBRI, AAPL, BTC)\n/daftar: kode aktif, perangkat, dan aktivitas\n/nama KODE Nama: ganti nama akun\n/kode 30 Nama: buat kode baru (hari, nama)\n/perpanjang KODE 30: tambah masa berlaku\n/reset KODE: keluarkan semua perangkat kode itu\n/cabut KODE: matikan kode (data disimpan 90 hari)\n/hapus KODE: hapus permanen kode + semua datanya (permintaan penghapusan data)\n/pemilik KODE: tandai akun Anda sendiri (saran bergaya santai, " . CF_DEVICES_OWNER . " perangkat)\n\nPermintaan dari website datang otomatis dengan tombol Setujui/Tolak.");
+    reply("Semua fitur pengelola ada di tombol: ketik /menu. Screening: /screen.", ['reply_markup' => ['inline_keyboard' => [[['text' => '🛠️ Buka panel', 'callback_data' => 'a:home'], ['text' => '🔎 Screening', 'callback_data' => 'a:scr']]]]]);
 }
