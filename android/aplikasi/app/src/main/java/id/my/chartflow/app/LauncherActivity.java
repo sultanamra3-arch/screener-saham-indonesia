@@ -64,7 +64,7 @@ public class LauncherActivity extends Activity {
 
     static final String AWAL = "https://chartflow.my.id/app/id/";
     static final String DOMAIN = "chartflow.my.id";
-    static final String VERSI = "2.7";
+    static final String VERSI = "2.8";
     static final int MINTA_BERKAS = 1;
     static final int MINTA_NOTIF = 2;
     static final int MINTA_KUNCI = 3;
@@ -438,6 +438,17 @@ public class LauncherActivity extends Activity {
         @JavascriptInterface
         public String versi() {
             return VERSI;
+        }
+
+        // ---- APK 2.8: isi widget (portofolio / watchlist), dipilih di Pengaturan halaman ----
+        @JavascriptInterface
+        public String widgetIsi() {
+            return Widget.isi(LauncherActivity.this);
+        }
+
+        @JavascriptInterface
+        public void widgetIsiAtur(String v) {
+            Widget.aturIsi(LauncherActivity.this, v);
         }
 
         // ---- APK 2.5: kunci sidik jari / PIN HP (tombol di Pengaturan halaman) ----

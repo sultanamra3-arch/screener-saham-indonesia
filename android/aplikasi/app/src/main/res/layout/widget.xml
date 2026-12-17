@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- APK 2.7: widget berkotak. Isi diatur Widget.java; bagian watchlist muncul bila widget cukup tinggi. -->
+<!-- APK 2.7–2.8: widget berkotak (portofolio + watchlist sejak 2.8). Isi diatur Widget.java; bagian watchlist muncul bila widget cukup tinggi. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/wAkar"
     android:layout_width="match_parent"
@@ -92,14 +92,16 @@
     </LinearLayout>
 
     <LinearLayout android:id="@+id/wSek" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
-        <FrameLayout android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginTop="9dp" android:layout_marginBottom="3dp" android:background="@drawable/w_garis" />
+        <FrameLayout android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginTop="9dp" android:layout_marginBottom="2dp" android:background="@drawable/w_garis" />
+        <TextView android:id="@+id/wJ1" android:layout_width="match_parent" android:layout_height="22dp" android:gravity="center_vertical"
+            android:textSize="11sp" android:textStyle="bold" android:textColor="@color/w_redup" android:visibility="gone" />
         <LinearLayout android:id="@+id/wW0" android:layout_width="match_parent" android:layout_height="26dp"
             android:orientation="horizontal" android:gravity="center_vertical" android:visibility="gone">
             <TextView android:id="@+id/wW0t" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
                 android:textSize="13sp" android:textStyle="bold" android:textColor="@color/w_tinta" android:maxLines="1" android:ellipsize="end" />
             <TextView android:id="@+id/wW0p" android:layout_width="wrap_content" android:layout_height="wrap_content"
                 android:layout_marginEnd="8dp" android:textSize="12.5sp" android:textColor="@color/w_tinta" android:maxLines="1" />
-            <TextView android:id="@+id/wW0c" android:layout_width="64dp" android:layout_height="20dp" android:gravity="center"
+            <TextView android:id="@+id/wW0c" android:layout_width="72dp" android:layout_height="20dp" android:gravity="center"
                 android:background="@drawable/w_pil_datar" android:textSize="11sp" android:textStyle="bold" android:textColor="@color/w_redup" android:maxLines="1" />
         </LinearLayout>
         <LinearLayout android:id="@+id/wW1" android:layout_width="match_parent" android:layout_height="26dp"
@@ -108,7 +110,7 @@
                 android:textSize="13sp" android:textStyle="bold" android:textColor="@color/w_tinta" android:maxLines="1" android:ellipsize="end" />
             <TextView android:id="@+id/wW1p" android:layout_width="wrap_content" android:layout_height="wrap_content"
                 android:layout_marginEnd="8dp" android:textSize="12.5sp" android:textColor="@color/w_tinta" android:maxLines="1" />
-            <TextView android:id="@+id/wW1c" android:layout_width="64dp" android:layout_height="20dp" android:gravity="center"
+            <TextView android:id="@+id/wW1c" android:layout_width="72dp" android:layout_height="20dp" android:gravity="center"
                 android:background="@drawable/w_pil_datar" android:textSize="11sp" android:textStyle="bold" android:textColor="@color/w_redup" android:maxLines="1" />
         </LinearLayout>
         <LinearLayout android:id="@+id/wW2" android:layout_width="match_parent" android:layout_height="26dp"
@@ -117,7 +119,7 @@
                 android:textSize="13sp" android:textStyle="bold" android:textColor="@color/w_tinta" android:maxLines="1" android:ellipsize="end" />
             <TextView android:id="@+id/wW2p" android:layout_width="wrap_content" android:layout_height="wrap_content"
                 android:layout_marginEnd="8dp" android:textSize="12.5sp" android:textColor="@color/w_tinta" android:maxLines="1" />
-            <TextView android:id="@+id/wW2c" android:layout_width="64dp" android:layout_height="20dp" android:gravity="center"
+            <TextView android:id="@+id/wW2c" android:layout_width="72dp" android:layout_height="20dp" android:gravity="center"
                 android:background="@drawable/w_pil_datar" android:textSize="11sp" android:textStyle="bold" android:textColor="@color/w_redup" android:maxLines="1" />
         </LinearLayout>
         <LinearLayout android:id="@+id/wW3" android:layout_width="match_parent" android:layout_height="26dp"
@@ -126,11 +128,49 @@
                 android:textSize="13sp" android:textStyle="bold" android:textColor="@color/w_tinta" android:maxLines="1" android:ellipsize="end" />
             <TextView android:id="@+id/wW3p" android:layout_width="wrap_content" android:layout_height="wrap_content"
                 android:layout_marginEnd="8dp" android:textSize="12.5sp" android:textColor="@color/w_tinta" android:maxLines="1" />
-            <TextView android:id="@+id/wW3c" android:layout_width="64dp" android:layout_height="20dp" android:gravity="center"
+            <TextView android:id="@+id/wW3c" android:layout_width="72dp" android:layout_height="20dp" android:gravity="center"
+                android:background="@drawable/w_pil_datar" android:textSize="11sp" android:textStyle="bold" android:textColor="@color/w_redup" android:maxLines="1" />
+        </LinearLayout>
+        <TextView android:id="@+id/wJ2" android:layout_width="match_parent" android:layout_height="22dp" android:gravity="center_vertical"
+            android:textSize="11sp" android:textStyle="bold" android:textColor="@color/w_redup" android:visibility="gone" />
+        <LinearLayout android:id="@+id/wW4" android:layout_width="match_parent" android:layout_height="26dp"
+            android:orientation="horizontal" android:gravity="center_vertical" android:visibility="gone">
+            <TextView android:id="@+id/wW4t" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                android:textSize="13sp" android:textStyle="bold" android:textColor="@color/w_tinta" android:maxLines="1" android:ellipsize="end" />
+            <TextView android:id="@+id/wW4p" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_marginEnd="8dp" android:textSize="12.5sp" android:textColor="@color/w_tinta" android:maxLines="1" />
+            <TextView android:id="@+id/wW4c" android:layout_width="72dp" android:layout_height="20dp" android:gravity="center"
+                android:background="@drawable/w_pil_datar" android:textSize="11sp" android:textStyle="bold" android:textColor="@color/w_redup" android:maxLines="1" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/wW5" android:layout_width="match_parent" android:layout_height="26dp"
+            android:orientation="horizontal" android:gravity="center_vertical" android:visibility="gone">
+            <TextView android:id="@+id/wW5t" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                android:textSize="13sp" android:textStyle="bold" android:textColor="@color/w_tinta" android:maxLines="1" android:ellipsize="end" />
+            <TextView android:id="@+id/wW5p" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_marginEnd="8dp" android:textSize="12.5sp" android:textColor="@color/w_tinta" android:maxLines="1" />
+            <TextView android:id="@+id/wW5c" android:layout_width="72dp" android:layout_height="20dp" android:gravity="center"
+                android:background="@drawable/w_pil_datar" android:textSize="11sp" android:textStyle="bold" android:textColor="@color/w_redup" android:maxLines="1" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/wW6" android:layout_width="match_parent" android:layout_height="26dp"
+            android:orientation="horizontal" android:gravity="center_vertical" android:visibility="gone">
+            <TextView android:id="@+id/wW6t" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                android:textSize="13sp" android:textStyle="bold" android:textColor="@color/w_tinta" android:maxLines="1" android:ellipsize="end" />
+            <TextView android:id="@+id/wW6p" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_marginEnd="8dp" android:textSize="12.5sp" android:textColor="@color/w_tinta" android:maxLines="1" />
+            <TextView android:id="@+id/wW6c" android:layout_width="72dp" android:layout_height="20dp" android:gravity="center"
+                android:background="@drawable/w_pil_datar" android:textSize="11sp" android:textStyle="bold" android:textColor="@color/w_redup" android:maxLines="1" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/wW7" android:layout_width="match_parent" android:layout_height="26dp"
+            android:orientation="horizontal" android:gravity="center_vertical" android:visibility="gone">
+            <TextView android:id="@+id/wW7t" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                android:textSize="13sp" android:textStyle="bold" android:textColor="@color/w_tinta" android:maxLines="1" android:ellipsize="end" />
+            <TextView android:id="@+id/wW7p" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_marginEnd="8dp" android:textSize="12.5sp" android:textColor="@color/w_tinta" android:maxLines="1" />
+            <TextView android:id="@+id/wW7c" android:layout_width="72dp" android:layout_height="20dp" android:gravity="center"
                 android:background="@drawable/w_pil_datar" android:textSize="11sp" android:textStyle="bold" android:textColor="@color/w_redup" android:maxLines="1" />
         </LinearLayout>
         <TextView android:id="@+id/wKosong" android:layout_width="match_parent" android:layout_height="26dp" android:gravity="center"
-            android:text="☆  Tandai saham dengan bintang untuk melihatnya di sini" android:textSize="11.5sp" android:textColor="@color/w_redup"
+            android:textSize="11.5sp" android:textColor="@color/w_redup"
             android:maxLines="1" android:ellipsize="end" android:visibility="gone" />
     </LinearLayout>
     </LinearLayout>

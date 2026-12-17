@@ -331,7 +331,17 @@ LOCK_JS = r"""<script>
     b.style.cssText="display:block;width:calc(100% - 44px);margin:0 22px 18px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--fg);font:inherit;font-weight:700;cursor:pointer";
     label(b);
     b.addEventListener("click",function(){ var s=A.kunci(); if(s==="on") A.kunciMati(); else if(s==="off") A.kunciNyala(); });
-    (d.firstElementChild||d).appendChild(b); }
+    (d.firstElementChild||d).appendChild(b);
+    // APK 2.8: isi widget layar utama
+    if(typeof A.widgetIsi==="function"&&!d.querySelector("#setWidget")){
+      var w=document.createElement("label"); w.id="setWidget";
+      w.style.cssText="display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 22px 18px;font-weight:700";
+      w.innerHTML='<span>🧩 Isi widget</span><select style="padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--fg);font:inherit">'
+        +'<option value="auto">Otomatis (portofolio dulu)</option><option value="porto">Portofolio saja</option><option value="watch">Watchlist saja</option><option value="both">Portofolio + watchlist</option></select>';
+      var sel=w.querySelector("select"); try{ sel.value=A.widgetIsi()||"auto"; }catch(e){}
+      sel.addEventListener("change",function(){ try{ A.widgetIsiAtur(sel.value); }catch(e){} });
+      (d.firstElementChild||d).appendChild(w);
+    } }
   window.CF_KUNCI_UBAH=function(){ var b=document.getElementById("setKunci"); if(b) label(b); };
   window.CFSET.open=function(){ o.apply(this,arguments); var d=document.getElementById("cfSet"); add(d);
     if(d&&!d.__cfk){ d.__cfk=1; new MutationObserver(function(){ add(d); }).observe(d,{childList:true}); } };

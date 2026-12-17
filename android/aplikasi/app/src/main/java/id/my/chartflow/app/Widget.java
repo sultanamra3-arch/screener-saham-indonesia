@@ -38,8 +38,21 @@ public class Widget extends AppWidgetProvider {
     static final int[] P = {R.id.wP0, R.id.wP1, R.id.wP2}, PD = {R.id.wP0d, R.id.wP1d, R.id.wP2d},
             PN = {R.id.wP0n, R.id.wP1n, R.id.wP2n}, PS = {R.id.wP0s, R.id.wP1s, R.id.wP2s};
     static final int[] A = {R.id.wA0, R.id.wA1, R.id.wA2}, AV = {R.id.wA0v, R.id.wA1v, R.id.wA2v}, AN = {R.id.wA0n, R.id.wA1n, R.id.wA2n};
-    static final int[] W = {R.id.wW0, R.id.wW1, R.id.wW2, R.id.wW3}, WT = {R.id.wW0t, R.id.wW1t, R.id.wW2t, R.id.wW3t},
-            WP = {R.id.wW0p, R.id.wW1p, R.id.wW2p, R.id.wW3p}, WC = {R.id.wW0c, R.id.wW1c, R.id.wW2c, R.id.wW3c};
+    static final int[] W = {R.id.wW0, R.id.wW1, R.id.wW2, R.id.wW3, R.id.wW4, R.id.wW5, R.id.wW6, R.id.wW7},
+            WT = {R.id.wW0t, R.id.wW1t, R.id.wW2t, R.id.wW3t, R.id.wW4t, R.id.wW5t, R.id.wW6t, R.id.wW7t},
+            WP = {R.id.wW0p, R.id.wW1p, R.id.wW2p, R.id.wW3p, R.id.wW4p, R.id.wW5p, R.id.wW6p, R.id.wW7p},
+            WC = {R.id.wW0c, R.id.wW1c, R.id.wW2c, R.id.wW3c, R.id.wW4c, R.id.wW5c, R.id.wW6c, R.id.wW7c},
+            WJ = {R.id.wJ1, R.id.wJ2};
+    /** APK 2.8: isi bagian bawah widget (⚙️ Pengaturan di aplikasi): auto | porto | watch | both. */
+    static final String K_ISI = "isi";
+
+    static String isi(Context c) { return c.getSharedPreferences(PREF, Context.MODE_PRIVATE).getString(K_ISI, "auto"); }
+
+    static void aturIsi(Context c, String v) {
+        if (!"porto".equals(v) && !"watch".equals(v) && !"both".equals(v)) v = "auto";
+        c.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit().putString(K_ISI, v).apply();
+        tampilSemua(c.getApplicationContext());
+    }
 
     @Override
     public void onUpdate(Context c, AppWidgetManager m, int[] ids) {
@@ -182,26 +195,64 @@ public class Widget extends AppWidgetProvider {
             v.setOnClickPendingIntent(A[i], buka(c, 20 + i, "/app/" + p.optString("mk", "id") + "/#pas"));
         }
 
-        // watchlist: tiap baris 26 dp di bawah ±170 dp bagian atas
-        int baris = Math.max(0, Math.min(4, (tinggi - 182) / 26));
-        JSONArray wl = w.optJSONArray("watch");
-        int ada = wl == null ? 0 : wl.length();
-        boolean sek = baris > 0;
-        v.setViewVisibility(R.id.wSek, sek ? View.VISIBLE : View.GONE);
-        v.setViewVisibility(R.id.wKosong, sek && ada == 0 ? View.VISIBLE : View.GONE);
-        for (int i = 0; i < 4; i++) {
-            JSONObject r = i < ada && i < baris ? wl.optJSONObject(i) : null;
-            if (r == null) { v.setViewVisibility(W[i], View.GONE); continue; }
-            v.setViewVisibility(W[i], View.VISIBLE);
-            v.setTextViewText(WT[i], r.optString("t"));
-            v.setTextViewText(WP[i], r.optString("p"));
-            String ch = r.optString("c");
-            v.setTextViewText(WC[i], ch.isEmpty() ? "–" : ch);
-            int up = r.optInt("up", -1);
-            v.setInt(WC[i], "setBackgroundResource", up == 1 ? R.drawable.w_pil_baik : up == 0 ? R.drawable.w_pil_buruk : R.drawable.w_pil_datar);
-            warna(c, v, WC[i], up == 1 ? R.color.w_baik : up == 0 ? R.color.w_buruk : R.color.w_redup);
-            v.setOnClickPendingIntent(W[i], buka(c, 30 + i, "/app/" + r.optString("mk", "id") + "/#t=" + r.optString("t")));
+        // bagian bawah: portofolio dan/atau watchlist. Tiap baris (dan judul bagian) ±26 dp di bawah ±180 dp bagian atas.
+        int sisa = Math.max(0, Math.min(9, (tinggi - 182) / 26));
+        JSONArray po = w.optJSONArray("porto"), wl = w.optJSONArray("watch");
+        int nPo = po == null ? 0 : po.length(), nWl = wl == null ? 0 : wl.length();
+        String mode = isi(c);
+        String[] sek = "porto".equals(mode) ? new String[]{"porto"} : "watch".equals(mode) ? new String[]{"watch"}
+                : "both".equals(mode) || nPo > 0 ? new String[]{"porto", "watch"} : new String[]{"watch"};
+        if (sek.length == 2 && nPo == 0 && "auto".equals(mode)) sek = new String[]{"watch"};
+        for (int i = 0; i < 8; i++) v.setViewVisibility(W[i], View.GONE);
+        for (int j : WJ) v.setViewVisibility(j, View.GONE);
+        v.setViewVisibility(R.id.wKosong, View.GONE);
+        boolean adaIsi = false;
+        for (int s = 0; s < sek.length && sisa >= 2; s++) {
+            boolean porto = "porto".equals(sek[s]);
+            JSONArray L = porto ? po : wl;
+            int n = porto ? nPo : nWl;
+            if (n == 0) {
+                if (sek.length == 1) { // satu bagian kosong: tampilkan ajakan
+                    v.setViewVisibility(R.id.wKosong, View.VISIBLE);
+                    v.setTextViewText(R.id.wKosong, porto ? "💼  Belum ada portofolio. Catat pembelian di tab Portofolio"
+                            : "☆  Tandai saham dengan bintang untuk melihatnya di sini");
+                    adaIsi = true;
+                }
+                continue;
+            }
+            int jatah = sisa - 1;
+            if (s == 0 && sek.length == 2 && nWl > 0 && sisa >= 5) jatah = Math.min(jatah, sisa - 3); // sisakan 2 baris untuk watchlist
+            int k = Math.min(Math.min(n, 4), jatah);
+            v.setViewVisibility(WJ[s], View.VISIBLE);
+            v.setTextViewText(WJ[s], porto ? "💼 Portofolio" + (n > k ? " (" + n + ")" : "") : "⭐ Watchlist");
+            for (int i = 0; i < k; i++) {
+                JSONObject r = L.optJSONObject(i);
+                int slot = s * 4 + i;
+                if (r == null) continue;
+                v.setViewVisibility(W[slot], View.VISIBLE);
+                v.setTextViewText(WT[slot], r.optString("t"));
+                if (porto) {
+                    String pl = r.optString("pl");
+                    v.setTextViewText(WP[slot], r.optString("p") + (pl.isEmpty() ? "" : "  " + pl));
+                    String kk = r.optString("c");
+                    v.setInt(WC[slot], "setBackgroundResource", "bad".equals(kk) ? R.drawable.w_pil_buruk : "warn".equals(kk) ? R.drawable.w_chip_waspada : R.drawable.w_pil_baik);
+                    warna(c, v, WC[slot], "bad".equals(kk) ? R.color.w_buruk : "warn".equals(kk) ? R.color.w_waspada : R.color.w_baik);
+                    v.setTextViewText(WC[slot], r.optString("s"));
+                    v.setOnClickPendingIntent(W[slot], buka(c, 30 + slot, "/app/" + r.optString("mk", "id") + "/#porto"));
+                } else {
+                    v.setTextViewText(WP[slot], r.optString("p"));
+                    String ch = r.optString("c");
+                    v.setTextViewText(WC[slot], ch.isEmpty() ? "–" : ch);
+                    int up = r.optInt("up", -1);
+                    v.setInt(WC[slot], "setBackgroundResource", up == 1 ? R.drawable.w_pil_baik : up == 0 ? R.drawable.w_pil_buruk : R.drawable.w_pil_datar);
+                    warna(c, v, WC[slot], up == 1 ? R.color.w_baik : up == 0 ? R.color.w_buruk : R.color.w_redup);
+                    v.setOnClickPendingIntent(W[slot], buka(c, 30 + slot, "/app/" + r.optString("mk", "id") + "/#t=" + r.optString("t")));
+                }
+            }
+            sisa -= 1 + k;
+            adaIsi = true;
         }
+        v.setViewVisibility(R.id.wSek, adaIsi ? View.VISIBLE : View.GONE);
         m.updateAppWidget(id, v);
     }
 }

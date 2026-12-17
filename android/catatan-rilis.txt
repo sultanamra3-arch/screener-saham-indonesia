@@ -1,6 +1,6 @@
 # Catatan rilis APK berikutnya: satu poin per baris (maks. 6), ditampilkan di jendela "Versi baru" aplikasi lama.
 # Baris yang diawali # diabaikan. Perbarui sebelum menjalankan workflow "Bangun APK ChartFlow".
-Widget tampil baru: kotak kondisi pasar berwarna, Di area beli per pasar, watchlist dengan perubahan harga, dan tombol ↻
+Widget tampil baru: kotak kondisi pasar berwarna, Di area beli per pasar, dan tombol ↻
+Portofolio di widget dengan keterangan status menurut aturan metode (pilih isi widget di ⚙️ Pengaturan)
 Notifikasi instan: alarm harga, peringatan portofolio, dan Di area beli langsung muncul di HP
-Pintasan ikon: tekan lama ikon ChartFlow untuk langsung ke Di area beli, Portofolio, Sinyal, atau Kripto
-Kunci sidik jari/PIN HP (nyalakan di ⚙️ Pengaturan)
+Pintasan ikon dan kunci sidik jari/PIN HP tetap tersedia
