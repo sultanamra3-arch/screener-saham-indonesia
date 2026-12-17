@@ -1,6 +1,11 @@
 [
  {
   "d": "2026-12-17",
+  "t": "🔔 Notifikasi Telegram bisa dipilih per metode",
+  "x": "Di menu 🔔 Notifikasi bot ChartFlow kini bisa memilih metode mana saja (dari 8 metode) yang dipakai untuk kabar Di area beli dan ringkasan watchlist harian; peringatan portofolio tetap dikirim untuk semua metode."
+ },
+ {
+  "d": "2026-12-17",
   "t": "🤖 Catat beli/jual dari Telegram, atur notifikasi, tautan langsung",
   "x": "Di bot ChartFlow kini ada tombol ✅ Sudah beli dan 💰 Jual yang langsung tercatat di Portofolio, menu 🔔 Notifikasi untuk memilih peringatan yang dikirim (alarm, portofolio, Di area beli, ringkasan harian, pengingat akun), tombol Buka di ChartFlow yang langsung membuka saham itu, dan aplikasi Android kini menawarkan pembaruan saat versi baru tersedia."
  },

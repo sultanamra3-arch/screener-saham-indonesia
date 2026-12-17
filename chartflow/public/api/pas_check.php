@@ -46,22 +46,25 @@ foreach ($db['codes'] as $code => $c) {
     if (empty($c['pasn'][$m]) || ($c['status'] ?? '') !== 'active' || ($c['exp'] ?? 0) < now()) continue;
     $toApp = app_active($c); $toTg = tg_on($c, 'pas');
     if (!$toApp && !$toTg) continue;
+    // metode yang dimatikan pengguna di bot (🔔 Notifikasi → Metode); kripto hanya satu metode
+    $mine = $KR ? $new : array_values(array_filter($new, function ($x) use ($c) { return method_on($c, (array)($x['m'] ?? [])); }));
+    if (!$mine) continue;
     $users++;
     $own = is_owner($c);
     $label = $own ? 'waktunya pas' : ($KR ? 'memenuhi syarat' : 'di area beli');
-    $title = '🟢 ' . count($new) . ' ' . $unit . ' baru ' . $label . ' (' . $MK . ')';
-    $more = count($new) > $MAX ? count($new) - $MAX : 0;
+    $title = '🟢 ' . count($mine) . ' ' . $unit . ' baru ' . $label . ' (' . $MK . ')';
+    $more = count($mine) > $MAX ? count($mine) - $MAX : 0;
     $note = ($own ? 'Hitungan otomatis, bukan nasihat keuangan pribadi.' : 'Informasi edukasi dari aturan metode, bukan ajakan membeli atau menjual.')
         . ($KR ? ' Kripto berisiko sangat tinggi.' : '') . ' Harga penutupan ' . $day . '.';
     if ($toApp) {
-        $txt = implode("\n", array_map(function ($x) use ($line) { return $line($x, false); }, array_slice($new, 0, $MAX)))
+        $txt = implode("\n", array_map(function ($x) use ($line) { return $line($x, false); }, array_slice($mine, 0, $MAX)))
             . ($more ? "\n+" . $more . ' lainnya' : '') . "\n" . $note;
         inbox_add($db, $code, 'pas', $title, $txt, '/app/' . $m . '/#pas');
         $app++;
     }
     if ($toTg) {
         $r = tg('sendMessage', ['chat_id' => $c['tg'], 'parse_mode' => 'HTML', 'disable_web_page_preview' => true,
-            'text' => '<b>' . h($title) . "</b>\n\n" . implode("\n", array_map(function ($x) use ($line) { return $line($x, true); }, array_slice($new, 0, $MAX)))
+            'text' => '<b>' . h($title) . "</b>\n\n" . implode("\n", array_map(function ($x) use ($line) { return $line($x, true); }, array_slice($mine, 0, $MAX)))
                 . ($more ? "\n+" . $more . ' lainnya' : '') . "\n\nDaftar lengkap: https://chartflow.my.id/app/" . $m . "/#pas\n<i>" . h($note) . ' Matikan di Pengaturan ChartFlow.</i>']);
         if (!empty($r['ok'])) $sent++;
         elseif (($r['error_code'] ?? 0) === 403) unset($db['codes'][$code]['tg']);   // bot diblokir pengguna

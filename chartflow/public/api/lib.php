@@ -115,6 +115,15 @@ function tg(string $method, array $params): ?array {
     $r = curl_exec($ch);
     return $r ? json_decode($r, true) : null;
 }
+const CF_MNAME = ['value' => 'Value', 'growth' => 'Growth', 'quality' => 'Quality', 'qvalue' => 'Quality Value', 'dividend' => 'Dividen',
+    'canslim' => 'CAN SLIM', 'momentum' => 'Momentum', 'swing' => 'Swing'];
+/** Metode yang dipilih pengguna untuk notifikasi Di area beli & ringkasan (bot 🔔 Notifikasi). $names: nama atau id metode. */
+function method_on(array $c, array $names): bool {
+    if (empty($c['tgm'])) return true;
+    $byName = array_flip(CF_MNAME);
+    foreach ($names as $n) { $id = isset(CF_MNAME[$n]) ? $n : ($byName[preg_replace('/\s*\(.*$/', '', (string)$n)] ?? null); if ($id === null || empty($c['tgm'][$id])) return true; }
+    return false;
+}
 /** Jenis peringatan Telegram yang dimatikan pengguna lewat bot (🔔 Notifikasi): alarm, porto, pas, akun. */
 function tg_on(array $c, string $kind): bool { return !empty($c['tg']) && empty($c['tgoff'][$kind]); }
 function link_tok(string $code): string { return substr(hash_hmac('sha256', $code, CF_SALT . ':tglink'), 0, 24); }
