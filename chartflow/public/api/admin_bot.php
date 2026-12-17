@@ -28,6 +28,7 @@ function adm_home(array $db): array {
         [adm_btn('🔎 Screening', 'a:scr'), adm_btn("👥 Pengguna ($act)", 'a:ul:a:0')],
         [adm_btn('➕ Kode baru', 'a:k'), adm_btn('📨 Permintaan' . ($np ? " ($np)" : ''), 'a:q')],
         [adm_btn('📈 Statistik', 'a:st'), adm_btn('📣 Pengumuman', 'a:an')],
+        [adm_btn('📋 Daftar HSC', 'a:hs')],
     ]];
 }
 
@@ -195,6 +196,22 @@ function adm_handle_callback(array $q): void {
         $ans(); adm_ask($cid, "✍️ Balas pesan ini dengan <b>nama baru</b> untuk <code>$c</code> (" . h((string)($db['codes'][$c]['name'] ?? '')) . ").\nKetik /batal untuk membatalkan.", 'Nama baru');
         return;
     }
+    if ($a === 'hs') {   // 📋 daftar HSC (bot_extra.php)
+        $x = (string)($p[2] ?? '');
+        [$fh, $db] = db_open();
+        if ($x === 'in') { $db['adm']['wait'] = ['k' => 'hsc', 't' => now()]; db_save($fh, $db); $ans();
+            adm_ask($cid, "📥 Kirim perubahan daftar HSC: <code>+AUTO +DGIK -LUCY</code>, atau tempel daftar lengkap dari pengumuman BEI (satu pesan, maks. ±4.000 huruf).\nKetik /batal untuk membatalkan.", 'Kode HSC'); return; }
+        if ($x === 'add' || $x === 'full') { $v = ext_hsc_preview($db, (string)($db['adm']['hscTxt'] ?? ''), $x === 'add' ? 'delta' : 'full'); db_save($fh, $db); $ans(); adm_view($cid, $msg, $v); return; }
+        if ($x === 'ok' && !empty($db['adm']['hscNew'])) {
+            $nw = $db['adm']['hscNew']; $nw['t'] = now();
+            if (!is_dir(dirname(EXT_HSC_FILE))) @mkdir(dirname(EXT_HSC_FILE), 0750, true);
+            file_put_contents(EXT_HSC_FILE, json_encode($nw));
+            unset($db['adm']['hscNew'], $db['adm']['hscTxt']); db_save($fh, $db); $ans('Tersimpan');
+            adm_view($cid, $msg, ext_hsc_view('✅ Daftar HSC disimpan: ' . count($nw['codes']) . ' saham.')); return;
+        }
+        unset($db['adm']['hscNew'], $db['adm']['hscTxt']); db_save($fh, $db); $ans();
+        adm_view($cid, $msg, ext_hsc_view()); return;
+    }
     if ($a === 'an') {   // 📣 pengumuman (bot_extra.php)
         $x = (string)($p[2] ?? '');
         if ($x === 'y') {
@@ -290,6 +307,11 @@ function adm_handle_text(array $m): bool {
     if (preg_match('#^/batal#i', $t)) { unset($db['adm']['wait']); db_save($fh, $db); adm_view($cid, 0, ['Dibatalkan.', [[adm_btn('🏠 Panel', 'a:home')]]]); return true; }
     if ($t[0] === '/') { db_close($fh); return false; }   // perintah lain: biarkan tg.php
     unset($db['adm']['wait']);
+    if (($w['k'] ?? '') === 'hsc') {
+        $v = ext_hsc_preview($db, $t); db_save($fh, $db);
+        adm_view($cid, 0, $v);
+        return true;
+    }
     if (($w['k'] ?? '') === 'ann') {
         $db['adm']['ann'] = mb_substr($t, 0, 3000); db_save($fh, $db);
         adm_view($cid, 0, ext_ann_preview($db));

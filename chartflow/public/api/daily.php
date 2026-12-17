@@ -5,6 +5,11 @@ require __DIR__ . '/lib.php';
 require __DIR__ . '/screen_bot.php';
 require __DIR__ . '/admin_bot.php';
 if (!hash_equals(CF_HOOK_SECRET, (string)($_POST['k'] ?? ''))) { http_response_code(403); exit; }
+if (($_POST['m'] ?? '') === 'hscrem') {   // 📋 pengingat bulanan untuk pengelola: cek daftar HSC BEI
+    $v = ext_hsc_view('⏰ <b>Waktunya cek daftar HSC bulan ini.</b> BEI biasanya mengumumkan evaluasi HSC di awal bulan.');
+    tg('sendMessage', ['chat_id' => CF_CHAT_ID, 'parse_mode' => 'HTML', 'disable_web_page_preview' => true, 'text' => $v[0], 'reply_markup' => ['inline_keyboard' => $v[1]]]);
+    json_out(['ok' => true, 'hscrem' => 1]);
+}
 if (($_POST['m'] ?? '') === 'weekly') {   // 📊 laporan mingguan: sekali per minggu (ISO)
     [$fh, $db] = db_open(); $wk = (new DateTime('now', new DateTimeZone('Asia/Jakarta')))->format('o-W');
     if (($db['weekly'] ?? '') === $wk) { db_close($fh); json_out(['ok' => true, 'weekly' => 'sudah dikirim ' . $wk]); }

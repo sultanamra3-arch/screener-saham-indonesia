@@ -176,3 +176,62 @@ function ext_ann_send(array &$db): int {
     unset($db['adm']['ann']);
     return $n;
 }
+
+// ---------- 📋 daftar HSC (diperbarui pengelola lewat bot; workflow update-data mengambilnya dari api/hsc.php)
+const EXT_HSC_FILE = __DIR__ . '/../_data/hsc.json';
+const EXT_HSC_REPO = __DIR__ . '/../_data/hsc_repo.txt';   // salinan data/hsc.txt dari repo (ditaruh saat deploy)
+const EXT_HSC_STOP = ['KSEI', 'PENG', 'EFEK', 'DATA', 'LIST', 'HIGH', 'BURS', 'NAMA', 'KODE', 'CODE', 'NAME'];
+function ext_hsc_parse_txt(string $s): array {
+    $meta = []; $codes = [];
+    foreach (preg_split('/\R/', $s) as $ln) {
+        $ln = trim(explode('#', $ln, 2)[0]);
+        if (preg_match('/^(pengumuman|tanggal)\s*:\s*(.+)$/i', $ln, $m)) { $meta[strtolower($m[1])] = trim($m[2]); continue; }
+        foreach (preg_split('/[\s,;]+/', $ln) as $w) if (preg_match('/^[A-Z]{4}$/', $w)) $codes[$w] = 1;
+    }
+    $c = array_keys($codes); sort($c);
+    return ['ann' => $meta['pengumuman'] ?? null, 'date' => $meta['tanggal'] ?? null, 'codes' => $c];
+}
+function ext_hsc_current(): array {
+    $j = is_file(EXT_HSC_FILE) ? json_decode((string)file_get_contents(EXT_HSC_FILE), true) : null;
+    if (is_array($j) && !empty($j['codes'])) return $j + ['src' => 'bot'];
+    return is_file(EXT_HSC_REPO) ? ext_hsc_parse_txt((string)file_get_contents(EXT_HSC_REPO)) + ['src' => 'repo'] : ['ann' => null, 'date' => null, 'codes' => [], 'src' => 'kosong'];
+}
+function ext_hsc_txt(array $h): string {
+    $c = $h['codes']; sort($c);
+    return "# Daftar saham Kepemilikan Saham Terkonsentrasi Tinggi (HSC) dari BEI.\n# Saham di daftar ini dikeluarkan dari perhitungan IHSG, tapi tetap bisa diperdagangkan.\n"
+        . "# Sumber resmi: idx.co.id > Perusahaan Tercatat > Kepemilikan Saham Terkonsentrasi Tinggi\n# Diperbarui pengelola lewat bot Telegram (/menu → 📋 Daftar HSC); jangan diubah manual bila daftar di server lebih baru.\n#\n"
+        . 'pengumuman: ' . ($h['ann'] ?: '-') . "\ntanggal: " . ($h['date'] ?: date('Y-m-d')) . "\n#\n" . implode("\n", array_map(function ($x) { return implode(' ', $x); }, array_chunk($c, 12))) . "\n";
+}
+function ext_hsc_view(string $note = ''): array {
+    $h = ext_hsc_current();
+    $t = ($note !== '' ? $note . "\n\n" : '') . '📋 <b>Daftar HSC</b> (label ⚠️ HSC di screener)' . "\n" . count($h['codes']) . ' saham · ' . h((string)($h['ann'] ?: 'tanpa nomor pengumuman')) . ' · ' . h((string)($h['date'] ?: '?'))
+        . "\n\nBila BEI mengumumkan perubahan, tekan 📥 lalu kirim:\n• <b>tambahan/pengurangan</b>: <code>+AUTO +DGIK -LUCY</code>, atau\n• <b>daftar lengkap</b>: tempel semua kode dari pengumuman.\nTambahkan nomor pengumuman (mis. <code>Peng-HSC-00090/BEI.WAS/01-2027</code>) bila ada.\n\n<i>Label di screener ikut berubah pada pembaruan data berikutnya (±30 menit saat bursa buka, atau setelah bursa tutup).</i>";
+    return [$t, [[['text' => '🌐 Buka halaman HSC di idx.co.id', 'url' => 'https://www.idx.co.id/id/perusahaan-tercatat/kepemilikan-saham-terkonsentrasi-tinggi/']], [adm_btn('📥 Kirim pembaruan', 'a:hs:in'), adm_btn('🏠 Panel', 'a:home')]]];
+}
+/** Baca ketikan pengelola → pratinjau perubahan (disimpan sementara di db adm.hsc). */
+function ext_hsc_preview(array &$db, string $txt, ?string $force = null): array {
+    $cur = ext_hsc_current(); $old = array_flip($cur['codes']);
+    preg_match('/Peng-HSC-[A-Za-z0-9.\/\-]+/i', $txt, $am);
+    $ann = $am[0] ?? null;
+    preg_match_all('/(^|[\s,;])([+\-−])\s*([A-Z]{4})\b/u', $txt, $dm, PREG_SET_ORDER);
+    $all = []; preg_match_all('/\b[A-Z]{4}\b/', preg_replace('/Peng-HSC-[A-Za-z0-9.\/\-]+/i', ' ', $txt), $wm);
+    foreach ($wm[0] as $w) if (!in_array($w, EXT_HSC_STOP, true)) $all[$w] = 1;
+    $mode = $force ?: ($dm ? 'delta' : (count($all) >= 100 ? 'full' : 'ask'));
+    if (!$all && !$dm) return ['Tidak ada kode saham yang terbaca. Kirim mis. <code>+AUTO +DGIK -LUCY</code> atau tempel daftar lengkap.', [[adm_btn('📥 Coba lagi', 'a:hs:in'), adm_btn('🏠 Panel', 'a:home')]]];
+    $new = $old;
+    if ($mode === 'delta') { foreach ($dm as $x) { if ($x[2] === '+') $new[$x[3]] = 1; else unset($new[$x[3]]); } if (!$dm) foreach ($all as $c => $_) $new[$c] = 1; }
+    elseif ($mode === 'full') $new = $all;
+    else {   // sedikit kode tanpa +/-: tanya maksudnya
+        $db['adm']['hscTxt'] = mb_substr($txt, 0, 8000);
+        return ['Terbaca ' . count($all) . ' kode: ' . h(implode(', ', array_slice(array_keys($all), 0, 30))) . "\nIni tambahan ke daftar yang ada, atau daftar lengkap pengganti?",
+            [[adm_btn('➕ Tambahkan ke daftar', 'a:hs:add'), adm_btn('🔁 Ganti seluruh daftar', 'a:hs:full')], [adm_btn('Batal', 'a:hs')]]];
+    }
+    $add = array_keys(array_diff_key($new, $old)); $rem = array_keys(array_diff_key($old, $new)); sort($add); sort($rem);
+    $codes = array_keys($new); sort($codes);
+    $db['adm']['hscNew'] = ['ann' => $ann ?: $cur['ann'], 'date' => (new DateTime('now', new DateTimeZone('Asia/Jakarta')))->format('Y-m-d'), 'codes' => $codes];
+    $t = "📋 <b>Pratinjau daftar HSC</b>\nSekarang " . count($old) . ' → menjadi <b>' . count($codes) . '</b> saham' . ($ann ? "\nPengumuman: " . h($ann) : '')
+        . "\n\n➕ Masuk (" . count($add) . '): ' . ($add ? h(implode(', ', array_slice($add, 0, 60))) . (count($add) > 60 ? ' …' : '') : '–')
+        . "\n➖ Keluar (" . count($rem) . '): ' . ($rem ? h(implode(', ', array_slice($rem, 0, 60))) . (count($rem) > 60 ? ' …' : '') : '–');
+    if ($mode === 'full' && count($rem) > 30) $t .= "\n\n⚠️ Banyak saham keluar dari daftar. Pastikan yang ditempel adalah daftar lengkap.";
+    return [$t, [[adm_btn('✅ Simpan', 'a:hs:ok'), adm_btn('Batal', 'a:hs')]]];
+}

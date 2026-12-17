@@ -12,6 +12,8 @@ on:
     - cron: "41 0 * * *"
     # Laporan mingguan: Senin 00:23 UTC = 07.23 WIB.
     - cron: "23 0 * * 1"
+    # Pengingat cek daftar HSC BEI: tanggal 4 tiap bulan 01:41 UTC = 08.41 WIB.
+    - cron: "41 1 4 * *"
   workflow_dispatch:
     inputs:
       m:
@@ -34,7 +36,7 @@ jobs:
           HOOK=$(printf '%s' "$TG_TOKEN:chartflow-hook" | sha256sum | cut -c1-48)
           M="${{ github.event.inputs.m }}"
           if [ -z "$M" ]; then
-            case "${{ github.event.schedule }}" in "41 0 * * *") M=kripto ;; "23 0 * * 1") M=weekly ;; *) M=us ;; esac
+            case "${{ github.event.schedule }}" in "41 0 * * *") M=kripto ;; "23 0 * * 1") M=weekly ;; "41 1 4 * *") M=hscrem ;; *) M=us ;; esac
           fi
           r=$(curl -s -m 120 -X POST -d "k=$HOOK&m=$M" https://chartflow.my.id/api/daily.php -w " http=%{http_code}")
           echo "$r"; echo "- $M: $r" >> "$GITHUB_STEP_SUMMARY"
