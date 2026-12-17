@@ -202,6 +202,14 @@ function adm_handle_callback(array $q): void {
         if ($x === 'in') { $db['adm']['wait'] = ['k' => 'hsc', 't' => now()]; db_save($fh, $db); $ans();
             adm_ask($cid, "📥 Kirim perubahan daftar HSC: <code>+AUTO +DGIK -LUCY</code>, atau tempel daftar lengkap dari pengumuman BEI (satu pesan, maks. ±4.000 huruf).\nKetik /batal untuk membatalkan.", 'Kode HSC'); return; }
         if ($x === 'add' || $x === 'full') { $v = ext_hsc_preview($db, (string)($db['adm']['hscTxt'] ?? ''), $x === 'add' ? 'delta' : 'full'); db_save($fh, $db); $ans(); adm_view($cid, $msg, $v); return; }
+        if ($x === 'undo') {   // batalkan perubahan otomatis terakhir dan jangan pakai perubahan yang sama lagi
+            $cur = is_file(EXT_HSC_FILE) ? json_decode((string)file_get_contents(EXT_HSC_FILE), true) : null;
+            db_close($fh);
+            if (!is_array($cur) || empty($cur['prev']['codes'])) { $ans('Tidak ada yang bisa dibatalkan'); adm_view($cid, $msg, ext_hsc_view()); return; }
+            $mt = ext_hsc_meta(); if (!empty($cur['sig'])) { $mt['blocked'][] = $cur['sig']; $mt['blocked'] = array_slice($mt['blocked'], -20); } ext_hsc_meta($mt);
+            file_put_contents(EXT_HSC_FILE, json_encode($cur['prev'] + ['t' => now()]));
+            $ans('Dibatalkan'); adm_view($cid, $msg, ext_hsc_view('↩️ Perubahan otomatis dibatalkan; daftar kembali ke ' . count($cur['prev']['codes']) . ' saham. Perubahan yang sama tidak akan dipakai lagi.')); return;
+        }
         if ($x === 'ok' && !empty($db['adm']['hscNew'])) {
             $nw = $db['adm']['hscNew']; $nw['t'] = now();
             if (!is_dir(dirname(EXT_HSC_FILE))) @mkdir(dirname(EXT_HSC_FILE), 0750, true);

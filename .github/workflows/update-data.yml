@@ -68,6 +68,15 @@ jobs:
             if ! cmp -s /tmp/hsc.txt data/hsc.txt; then cp /tmp/hsc.txt data/hsc.txt; echo "- Daftar HSC diperbarui dari bot" >> "$GITHUB_STEP_SUMMARY"; fi
           else echo "Daftar HSC dari bot: http $code (repo tetap dipakai)"; fi
 
+      - name: Perbarui daftar HSC otomatis (sekali sehari, setelah bursa tutup)
+        if: env.SKIP != '1' && env.INTRADAY != '1'
+        continue-on-error: true
+        env:
+          TG_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+        run: |
+          [ -n "$TG_TOKEN" ] && export HOOK=$(printf '%s' "$TG_TOKEN:chartflow-hook" | sha256sum | cut -c1-48)
+          python scripts/hsc_auto.py
+
       - name: Ambil data dan hitung 8 metode
         if: env.SKIP != '1'
         run: python scripts/fetch_data.py

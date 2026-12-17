@@ -181,6 +181,13 @@ function ext_ann_send(array &$db): int {
 const EXT_HSC_FILE = __DIR__ . '/../_data/hsc.json';
 const EXT_HSC_REPO = __DIR__ . '/../_data/hsc_repo.txt';   // salinan data/hsc.txt dari repo (ditaruh saat deploy)
 const EXT_HSC_STOP = ['KSEI', 'PENG', 'EFEK', 'DATA', 'LIST', 'HIGH', 'BURS', 'NAMA', 'KODE', 'CODE', 'NAME'];
+const EXT_HSC_META = __DIR__ . '/../_data/hsc_meta.json';
+/** Catatan pemeriksaan otomatis (checked, fail, blocked, proposed). Dengan argumen: simpan. */
+function ext_hsc_meta(?array $m = null): array {
+    if ($m !== null) { @file_put_contents(EXT_HSC_META, json_encode($m)); return $m; }
+    $j = is_file(EXT_HSC_META) ? json_decode((string)file_get_contents(EXT_HSC_META), true) : null;
+    return is_array($j) ? $j : [];
+}
 function ext_hsc_parse_txt(string $s): array {
     $meta = []; $codes = [];
     foreach (preg_split('/\R/', $s) as $ln) {
@@ -204,8 +211,12 @@ function ext_hsc_txt(array $h): string {
 }
 function ext_hsc_view(string $note = ''): array {
     $h = ext_hsc_current();
+    $mt = ext_hsc_meta();
+    $auto = !empty($mt['checked']) ? '🤖 Otomatis: terakhir dicek ' . fmt_date((int)$mt['checked']) . (($mt['fail'] ?? 0) > ($mt['checked'] ?? 0) ? ' · ⚠️ pemeriksaan terakhir gagal' : ' ✅')
+        : '🤖 Otomatis: dicek tiap hari bursa setelah bursa tutup (belum berjalan)';
     $t = ($note !== '' ? $note . "\n\n" : '') . '📋 <b>Daftar HSC</b> (label ⚠️ HSC di screener)' . "\n" . count($h['codes']) . ' saham · ' . h((string)($h['ann'] ?: 'tanpa nomor pengumuman')) . ' · ' . h((string)($h['date'] ?: '?'))
-        . "\n\nBila BEI mengumumkan perubahan, tekan 📥 lalu kirim:\n• <b>tambahan/pengurangan</b>: <code>+AUTO +DGIK -LUCY</code>, atau\n• <b>daftar lengkap</b>: tempel semua kode dari pengumuman.\nTambahkan nomor pengumuman (mis. <code>Peng-HSC-00090/BEI.WAS/01-2027</code>) bila ada.\n\n<i>Label di screener ikut berubah pada pembaruan data berikutnya (±30 menit saat bursa buka, atau setelah bursa tutup).</i>";
+        . "\n" . $auto . "\nPerubahan kecil dipakai langsung dan Anda dikabari; perubahan besar menunggu ✅ Simpan dari Anda."
+        . "\n\nPerbaikan manual (opsional): tekan 📥 lalu kirim:\n• <b>tambahan/pengurangan</b>: <code>+AUTO +DGIK -LUCY</code>, atau\n• <b>daftar lengkap</b>: tempel semua kode dari pengumuman.\nTambahkan nomor pengumuman (mis. <code>Peng-HSC-00090/BEI.WAS/01-2027</code>) bila ada.\n\n<i>Label di screener ikut berubah pada pembaruan data berikutnya (±30 menit saat bursa buka, atau setelah bursa tutup).</i>";
     return [$t, [[['text' => '🌐 Buka halaman HSC di idx.co.id', 'url' => 'https://www.idx.co.id/id/perusahaan-tercatat/kepemilikan-saham-terkonsentrasi-tinggi/']], [adm_btn('📥 Kirim pembaruan', 'a:hs:in'), adm_btn('🏠 Panel', 'a:home')]]];
 }
 /** Baca ketikan pengelola → pratinjau perubahan (disimpan sementara di db adm.hsc). */

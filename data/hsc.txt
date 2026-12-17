@@ -1,7 +1,7 @@
 # Daftar saham Kepemilikan Saham Terkonsentrasi Tinggi (HSC) dari BEI.
 # Saham di daftar ini dikeluarkan dari perhitungan IHSG, tapi tetap bisa diperdagangkan.
 # Sumber resmi: idx.co.id > Perusahaan Tercatat > Kepemilikan Saham Terkonsentrasi Tinggi
-# (situs BEI memblokir akses otomatis, jadi daftar ini diperbarui manual tiap ada pengumuman baru).
+# Diperbarui otomatis tiap hari bursa (scripts/hsc_auto.py) atau oleh pengelola lewat bot.
 #
 # Baris "pengumuman:" dan "tanggal:" ditampilkan di website dan dicek oleh laporan kesehatan.
 pengumuman: Peng-HSC-00089/BEI.WAS/12-2026

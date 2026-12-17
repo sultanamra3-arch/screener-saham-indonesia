@@ -5,7 +5,9 @@ require __DIR__ . '/lib.php';
 require __DIR__ . '/screen_bot.php';
 require __DIR__ . '/admin_bot.php';
 if (!hash_equals(CF_HOOK_SECRET, (string)($_POST['k'] ?? ''))) { http_response_code(403); exit; }
-if (($_POST['m'] ?? '') === 'hscrem') {   // 📋 pengingat bulanan untuk pengelola: cek daftar HSC BEI
+if (($_POST['m'] ?? '') === 'hscrem') {   // 📋 pengingat bulanan untuk pengelola: hanya bila pemeriksaan otomatis tidak jalan
+    $mt = ext_hsc_meta();
+    if (($mt['checked'] ?? 0) > now() - 10 * 86400) json_out(['ok' => true, 'hscrem' => 'otomatis berjalan, pengingat dilewati']);
     $v = ext_hsc_view('⏰ <b>Waktunya cek daftar HSC bulan ini.</b> BEI biasanya mengumumkan evaluasi HSC di awal bulan.');
     tg('sendMessage', ['chat_id' => CF_CHAT_ID, 'parse_mode' => 'HTML', 'disable_web_page_preview' => true, 'text' => $v[0], 'reply_markup' => ['inline_keyboard' => $v[1]]]);
     json_out(['ok' => true, 'hscrem' => 1]);
