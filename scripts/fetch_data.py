@@ -36,6 +36,7 @@ CACHE_FILE = DATA / "fund_cache.json"
 SYARIAH_FILE = DATA / "syariah.json"
 EXTRA_FILE = DATA / "tambahan.txt"
 HSC_FILE = DATA / "hsc.txt"
+FF_RISK = 10.0  # % free float: di bawah ini (dan belum HSC) diberi peringatan "berisiko masuk HSC"
 INDEX = "^JKSE"
 ETF_CANDIDATES = ["XIIT", "XPLQ", "XBLQ", "XISI", "XIJI", "XISC", "XIIC", "XIHD", "XKIV", "XISR", "XPES", "XSBC", "XMTS", "XPFT", "XIPI"]
 LIQ_HI, LIQ_LO = 5.0, 1.0  # miliar rupiah per hari: likuid / kurang likuid
@@ -329,6 +330,11 @@ def fundamentals(code: str) -> dict | None:
     f["eps"] = fnum(info.get("trailingEps"))
     f["bvps"] = fnum(info.get("bookValue"))
     f["beta"] = fnum(info.get("beta"))
+    # perkiraan free float (porsi saham publik) dari Yahoo: floatShares/sharesOutstanding, atau 100 - porsi orang dalam
+    ins = pct("heldPercentInsiders")
+    fl, so = fnum(info.get("floatShares")), fnum(info.get("sharesOutstanding"))
+    ff = (fl / so * 100) if fl and so and 0 < fl <= so else ((100 - ins) if ins is not None and 0 <= ins <= 100 else None)
+    f["ff"] = round(ff, 1) if ff is not None else None
     exd = info.get("exDividendDate")
     try:
         f["exInfo"] = datetime.fromtimestamp(int(exd), timezone.utc).strftime("%Y-%m-%d") if exd else None
@@ -666,6 +672,8 @@ def main():
         o["syariah"] = (c in syr_codes) if syr_codes else None
         if c in hs_codes:
             o["hsc"] = True
+        elif o.get("ff") is not None and o["ff"] <= FF_RISK:
+            o["ffRisk"] = True
         o["days"] = int(close[c].notna().sum())
         if c in extra and c not in names:
             o["ipo"] = True

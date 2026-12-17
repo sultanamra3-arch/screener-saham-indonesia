@@ -73,7 +73,7 @@ function scr_data(string $mk = 'id'): ?array {
     $d = $mt ? json_decode((string)file_get_contents($src), true) : null;
     if (!is_array($d) || empty($d['stocks'])) return $cache[$mk] = null;
     $keepO = ['ticker', 'company', 'sector', 'price', 'chg1d', 'liq', 'syariah', 'hsc', 'momRank', 'rs', 'rk90', 'perf90', 'perf1m', 'sma50', 'sma200',
-        'rsi2', 'rsi14', 'pe', 'pb', 'roe', 'div', 'idx', 'usd', 'dv'];
+        'rsi2', 'rsi14', 'pe', 'pb', 'roe', 'div', 'idx', 'usd', 'dv', 'ff', 'ffRisk'];
     $keepM = ['s', 'lv', 'bp', 'p', 'rs', 'r'];
     $rows = [];
     foreach ($d['stocks'] as $o) {
@@ -158,7 +158,7 @@ function scr_hits(array $rows, string $mid): array {
 }
 
 function scr_badges(array $o): string {
-    return (!empty($o['hsc']) ? ' ⚠️HSC' : '') . (!empty($o['syariah']) ? ' ☪️' : '')
+    return (!empty($o['hsc']) ? ' ⚠️HSC' : (!empty($o['ffRisk']) ? ' ⚠️FF ' . (int)round((float)($o['ff'] ?? 0)) . '%' : '')) . (!empty($o['syariah']) ? ' ☪️' : '')
         . (($o['liq'] ?? 'L') === 'K' ? ' · kurang likuid' : (($o['liq'] ?? 'L') === 'T' ? ' · tidak likuid' : ''));
 }
 function scr_plan(string $mid, array $st, string $mk = 'id'): string {
@@ -340,8 +340,10 @@ function scr_star_toggle(array $ctx, string $mk, string $tk): void {
     $fh = fopen($f, 'c+'); flock($fh, LOCK_EX);
     $u = json_decode((string)stream_get_contents($fh), true) ?: [];
     $s = json_decode((string)($u['data'][$key] ?? '[]'), true); if (!is_array($s)) $s = [];
-    $s = in_array($tk, $s, true) ? array_values(array_diff($s, [$tk])) : array_merge($s, [$tk]);
+    $on = !in_array($tk, $s, true);
+    $s = $on ? array_merge($s, [$tk]) : array_values(array_diff($s, [$tk]));
     $u['data'][$key] = json_encode($s); $u['t'] = now();
+    if (function_exists('more_bot_log')) more_bot_log($u, ['k' => $key, 'kind' => 'star', 'tk' => $tk, 'on' => $on]);
     ftruncate($fh, 0); rewind($fh); fwrite($fh, json_encode($u, JSON_UNESCAPED_UNICODE)); fflush($fh); flock($fh, LOCK_UN); fclose($fh);
 }
 
@@ -388,6 +390,7 @@ function scr_detail(array $ctx, string $mk, string $tk, string $back = 'menu', i
             . ' · RSI(2) ' . scr_num($o['rsi2'] ?? null);
         if ($mk === 'us' && !empty($o['idx'])) $t .= "\nIndeks: " . h(implode(', ', array_map(function ($x) { return $x === 'SP500' ? 'S&P 500' : ($x === 'NDX' ? 'Nasdaq-100' : $x); }, $o['idx'])));
         if (!empty($o['hsc'])) $t .= "\n\n⚠️ Masuk daftar HSC BEI: dikeluarkan dari perhitungan IHSG, tetap bisa diperdagangkan; harga bisa bergerak tidak wajar.";
+        elseif (!empty($o['ffRisk'])) $t .= "\n\n⚠️ Free float hanya ±" . scr_num($o['ff'] ?? null) . '% (perkiraan data Yahoo): kepemilikan sangat terpusat, berisiko masuk daftar HSC dan dikeluarkan dari IHSG.';
     }
     $t .= "\n" . scr_note($ctx, false, $mk);
     $r = [['text' => '📊 Buka di ChartFlow', 'url' => SCR_SITE . '/app/' . SCR_DIR[$mk] . '/#t=' . rawurlencode($tk)]];
@@ -503,7 +506,7 @@ function scr_handle_callback(array $q): void {
         case 'm': $v = scr_list($ctx, $pf, (string)($p[2] ?? ''), (int)($p[3] ?? 0)); break;
         case 'rk': $pf['mk'] = 'kr'; $v = scr_rank($ctx, $pf, (int)($p[2] ?? 0)); break;
         case 'pas': $v = scr_pas_view($ctx, $pf); break;
-        case 'w': $v = scr_watch($ctx, $pf); break;
+        case 'w': if (isset($p[2])) $pf['mk'] = scr_mk((string)$p[2]); $v = scr_watch($ctx, $pf); break;
         case 'd': case 'st': $v = scr_detail($ctx, (string)($p[2] ?? 'id'), (string)($p[3] ?? ''), (string)($p[4] ?? 'menu'), (int)($p[5] ?? 0)) ?: scr_menu($ctx, $pf); break;
         case 'f': $v = (($p[2] ?? '') === 'sec') ? scr_sector_menu($pf) : scr_filters($pf, $db, $ctx); break;
         default: $v = scr_menu($ctx, $pf);

@@ -1,6 +1,11 @@
 [
  {
   "d": "2026-12-17",
+  "t": "⚠️ Tanda FF untuk free float sangat kecil",
+  "x": "Saham BEI yang belum HSC tetapi perkiraan free float-nya 10% atau kurang (data Yahoo) kini diberi tanda FF sebagai peringatan berisiko masuk daftar HSC; daftar HSC sendiri kini diperbarui otomatis tiap hari bursa."
+ },
+ {
+  "d": "2026-12-17",
   "t": "📱 Aplikasi Android 2.5: widget, pintasan, kunci sidik jari",
   "x": "Versi 2.5 menambah widget layar utama (kondisi pasar, Di area beli, watchlist), pintasan ikon ke Di area beli/Portofolio/Sinyal/Kripto, dan kunci sidik jari atau PIN HP di Pengaturan; aplikasi lama akan menawarkan pembaruan otomatis."
  },

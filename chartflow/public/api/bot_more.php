@@ -63,7 +63,12 @@ function more_porto(array $ctx, array $pf): array {
 const MORE_PMETH_KR = ['mom90' => 'Momentum 90 hari', 'btc200' => 'BTC Tren 200', 'support' => 'Beli di support', 'lain' => 'Aturan sendiri'];
 function more_unit_name(string $mk): string { return $mk === 'id' ? 'lot' : ($mk === 'kr' ? 'koin' : 'lembar'); }
 function more_today(): string { return (new DateTime('now', new DateTimeZone('Asia/Jakarta')))->format('Y-m-d'); }
-/** Ubah portofolio akun dengan kunci file; $fn(array &$P, array $data) mengembalikan pesan. */
+/** Catatan perubahan oleh bot di berkas akun, supaya halaman yang sedang terbuka tidak menimpanya (store.php). */
+function more_bot_log(array &$u, array $e): void {
+    $u['bot'][] = $e + ['at' => now()];
+    $u['bot'] = array_slice(array_values(array_filter($u['bot'], function ($x) { return ($x['at'] ?? 0) > now() - 30 * 86400; })), -60);
+}
+/** Ubah portofolio akun dengan kunci file; $fn(array &$P, array $data, array &$ev) mengisi $ev dengan catatan perubahan. */
 function more_porto_edit(string $code, string $mk, callable $fn): string {
     $f = user_file($code); $key = MORE_PORTO[$mk];
     if (!is_dir(dirname($f))) mkdir(dirname($f), 0750, true);
@@ -72,7 +77,9 @@ function more_porto_edit(string $code, string $mk, callable $fn): string {
     $P = json_decode((string)($u['data'][$key] ?? ''), true);
     if (!is_array($P)) $P = [];
     $P += ['open' => [], 'closed' => []];
-    $msg = $fn($P, $u['data'] ?? []);
+    $ev = [];
+    $msg = $fn($P, $u['data'] ?? [], $ev);
+    foreach ($ev as $e) more_bot_log($u, $e + ['k' => $key]);
     $u['data'][$key] = json_encode($P, JSON_UNESCAPED_UNICODE); $u['t'] = now();
     ftruncate($fh, 0); rewind($fh); fwrite($fh, json_encode($u, JSON_UNESCAPED_UNICODE)); fflush($fh); flock($fh, LOCK_UN); fclose($fh);
     return $msg;
@@ -108,10 +115,12 @@ function more_do_buy(array $ctx, string $mk, string $tk, string $mid, string $tx
     $qty = $mk === 'kr' ? round($n[0], 8) : ($mk === 'id' ? floor($n[0]) : round($n[0], 4));
     $price = $n[1] ?? (float)$o['price'];
     if (!($qty > 0) || !($price > 0)) return ['Jumlah atau harga tidak valid.', [[scr_btn('✅ Coba lagi', "s:bm:$mk:$tk:$mid")]]];
-    more_porto_edit($ctx['code'], $mk, function (array &$P) use ($mk, $tk, $mid, $qty, $price) {
+    more_porto_edit($ctx['code'], $mk, function (array &$P, array $data, array &$ev) use ($mk, $tk, $mid, $qty, $price) {
+        $id = $mk === 'kr' ? (int)round(microtime(true) * 1000) : base_convert((string)(int)round(microtime(true) * 1000), 10, 36);
         $P['open'][] = $mk === 'kr'
-            ? ['id' => (int)round(microtime(true) * 1000), 'code' => $tk, 'date' => more_today(), 'price' => $price, 'qty' => $qty, 'method' => $mid, 'stop' => null, 'target' => null, 'note' => 'dicatat dari bot Telegram']
-            : ['id' => base_convert((string)(int)round(microtime(true) * 1000), 10, 36), 'code' => $tk, 'price' => $price, 'qty' => $qty, 'date' => more_today(), 'method' => $mid, 'stop' => null, 'target' => null, 'dps' => null, 'why' => 'dicatat dari bot Telegram'];
+            ? ['id' => $id, 'code' => $tk, 'date' => more_today(), 'price' => $price, 'qty' => $qty, 'method' => $mid, 'stop' => null, 'target' => null, 'note' => 'dicatat dari bot Telegram']
+            : ['id' => $id, 'code' => $tk, 'price' => $price, 'qty' => $qty, 'date' => more_today(), 'method' => $mid, 'stop' => null, 'target' => null, 'dps' => null, 'why' => 'dicatat dari bot Telegram'];
+        $ev[] = ['kind' => 'open', 'id' => (string)$id];
         return '';
     });
     $v = more_porto($ctx, ['mk' => $mk] + scr_prefs([], 0));
@@ -126,7 +135,7 @@ function more_sell_ask_text(string $mk, array $ps): string {
 }
 function more_do_sell(array $ctx, string $mk, string $id, string $txt): array {
     $n = more_nums($txt, $mk); $res = ['err' => 'Posisi tidak ditemukan (mungkin sudah dijual).'];
-    more_porto_edit($ctx['code'], $mk, function (array &$P, array $data) use ($mk, $id, $n, &$res) {
+    more_porto_edit($ctx['code'], $mk, function (array &$P, array $data, array &$ev) use ($mk, $id, $n, &$res) {
         foreach ($P['open'] as $i => $x) {
             if ((string)($x['id'] ?? '') !== $id) continue;
             $o = scr_find($mk, (string)$x['code']);
@@ -136,13 +145,14 @@ function more_do_sell(array $ctx, string $mk, string $id, string $txt): array {
             [$fb, $fs] = more_fees($data, $mk); $unit = $mk === 'id' ? 100 : 1; $sh = $q * $unit;
             $cost = $sh * (float)$x['price'] * (1 + $fb); $pl = $sh * $sp * (1 - $fs) - $cost;
             $part = $q < (float)$x['qty'] ? (float)$x['qty'] : null;
+            $bid = rnd(5); $ev[] = ['kind' => 'close', 'id' => (string)$x['id'], 'bid' => $bid];
             if ($mk === 'kr') {
                 $P['closed'][] = ['code' => $x['code'], 'date' => $x['date'] ?? null, 'price' => $x['price'], 'qty' => $q, 'method' => $x['method'] ?? 'lain', 'note' => $x['note'] ?? '',
-                    'sdate' => more_today(), 'sprice' => $sp, 'snote' => 'dicatat dari bot Telegram', 'ret' => ($sp * (1 - $fs) / (float)$x['price'] - 1) * 100, 'pl' => $pl, 'part' => $part];
+                    'sdate' => more_today(), 'sprice' => $sp, 'snote' => 'dicatat dari bot Telegram', 'ret' => ($sp * (1 - $fs) / (float)$x['price'] - 1) * 100, 'pl' => $pl, 'part' => $part, 'bid' => $bid];
             } else {
                 $days = !empty($x['date']) ? (int)round((strtotime(more_today()) - strtotime((string)$x['date'])) / 86400) : null;
                 $P['closed'][] = array_merge($x, ['note' => 'dicatat dari bot Telegram', 'id' => (string)$x['id'] . ($part ? '-' . base_convert((string)time(), 10, 36) : ''), 'qty' => $q,
-                    'sp' => $sp, 'sd' => more_today(), 'pl' => $pl, 'plp' => $cost ? $pl / $cost * 100 : 0, 'part' => $part, 'days' => $days]);
+                    'sp' => $sp, 'sd' => more_today(), 'pl' => $pl, 'plp' => $cost ? $pl / $cost * 100 : 0, 'part' => $part, 'days' => $days, 'bid' => $bid]);
             }
             if ($part) $P['open'][$i]['qty'] = round((float)$x['qty'] - $q, 4); else array_splice($P['open'], $i, 1);
             $res = ['tk' => (string)$x['code'], 'q' => $q, 'sp' => $sp, 'pl' => $pl, 'plp' => $cost ? $pl / $cost * 100 : 0, 'part' => $part];
@@ -503,7 +513,7 @@ function more_daily_watch(array &$db, string $mk): int {
         if ($ex) $t .= "\n📅 Ex-date dividen ≤3 hari: " . implode(', ', $ex);
         $t .= "\n\n<i>" . ($own ? 'Hitungan otomatis, bukan nasihat keuangan pribadi.' : 'Informasi edukasi dari aturan metode, bukan ajakan membeli atau menjual.') . ($mk === 'kr' ? ' Kripto berisiko sangat tinggi.' : '') . ' Atur lewat /screen → 🔔 Notifikasi.</i>';
         $r = tg('sendMessage', ['chat_id' => $c['tg'], 'parse_mode' => 'HTML', 'disable_web_page_preview' => true, 'text' => $t,
-            'reply_markup' => ['inline_keyboard' => [[scr_btn('⭐ Buka watchlist', 's:w'), scr_btn('🔎 Screening', 's:menu')]]]]);
+            'reply_markup' => ['inline_keyboard' => [[scr_btn('⭐ Buka watchlist', "s:w:$mk"), scr_btn('🔎 Screening', 's:menu')]]]]);
         if (!empty($r['ok'])) { $sent++; $db['wdst'][$code][$mk] = $now; }
         elseif (($r['error_code'] ?? 0) === 403) unset($db['codes'][$code]['tg']);   // bot diblokir pengguna
     }

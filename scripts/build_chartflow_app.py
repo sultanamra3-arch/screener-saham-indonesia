@@ -62,6 +62,8 @@ HEAD_JS = r'''<script>
         window.CF_SAFE=!j.user.owner; /* akun pemilik: saran bergaya santai; pengguna lain: bahasa aman */
         var d=j.data||{}, pend={};
         try{ pend=JSON.parse(localStorage.getItem("cf.pending")||"{}"); if(localStorage.getItem("cf.owner")!==j.user.code) pend={}; }catch(e){}
+        /* waktu data akun dimuat: perubahan dari bot Telegram sesudahnya digabung server, bukan ditimpa */
+        try{ if(!Object.keys(pend).length||!localStorage.getItem("cf.since")) localStorage.setItem("cf.since",String(j.now||0)); }catch(e){}
         KEYS.forEach(function(k){ try{
           if(k in pend) return; /* perubahan offline yang belum terkirim menang */
           if(d[k]==null) localStorage.removeItem(k); else localStorage.setItem(k,d[k]);
@@ -163,7 +165,7 @@ BODY_JS = r'''<dialog id="cfDlg"><div class="b"><b style="font-size:18px" id="cf
   function flush(){
     if(busy) return; var p=pending(); if(!Object.keys(p).length) return; busy=true;
     var s=$("cfSync"); if(s) s.textContent="menyimpan…";
-    fetch("/api/store.php",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({set:p})})
+    fetch("/api/store.php",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({set:p,since:+(localStorage.getItem("cf.since")||0)})})
       .then(function(r){ return r.json().then(function(j){ return [r.status,j]; }); })
       .then(function(a){ busy=false;
         if(a[1].ok){ var now=pending(); Object.keys(p).forEach(function(k){ if(now[k]===p[k]) delete now[k]; }); try{ localStorage.setItem("cf.pending",JSON.stringify(now)); }catch(e){} if(s) s.textContent="tersimpan di akun ✓"; if(Object.keys(now).length) flush(); }
