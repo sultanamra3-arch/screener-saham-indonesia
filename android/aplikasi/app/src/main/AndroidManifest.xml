@@ -31,7 +31,17 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" android:host="chartflow.my.id" android:pathPrefix="/app/" />
             </intent-filter>
+            <!-- APK 2.5: pintasan saat ikon ditekan lama -->
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/pintasan" />
         </activity>
+
+        <!-- APK 2.5: widget layar utama -->
+        <receiver android:name=".Widget" android:exported="true" android:label="ChartFlow">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_info" />
+        </receiver>
 
         <service
             android:name=".Notifikasi"

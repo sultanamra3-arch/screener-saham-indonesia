@@ -317,6 +317,24 @@ LINK_JS = r"""<script>
 })();
 </script>
 """
+# Aplikasi Android 2.5+: tombol kunci sidik jari/PIN di Pengaturan (⚙️), memakai ChartFlowApp.kunci*()
+LOCK_JS = r"""<script>
+(function(){
+  var A=window.ChartFlowApp; if(!A||typeof A.kunci!=="function"||!window.CFSET) return;
+  var o=window.CFSET.open;
+  function label(b){ var s=A.kunci(); b.textContent=s==="on"?"🔒 Kunci sidik jari/PIN: NYALA":s==="na"?"🔒 Kunci sidik jari: pasang kunci layar HP dulu":"🔓 Kunci sidik jari/PIN: mati"; b.disabled=s==="na"; }
+  function add(d){ if(!d||d.querySelector("#setKunci")) return;
+    var b=document.createElement("button"); b.type="button"; b.id="setKunci";
+    b.style.cssText="display:block;width:calc(100% - 44px);margin:0 22px 18px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--fg);font:inherit;font-weight:700;cursor:pointer";
+    label(b);
+    b.addEventListener("click",function(){ var s=A.kunci(); if(s==="on") A.kunciMati(); else if(s==="off") A.kunciNyala(); });
+    (d.firstElementChild||d).appendChild(b); }
+  window.CF_KUNCI_UBAH=function(){ var b=document.getElementById("setKunci"); if(b) label(b); };
+  window.CFSET.open=function(){ o.apply(this,arguments); var d=document.getElementById("cfSet"); add(d);
+    if(d&&!d.__cfk){ d.__cfk=1; new MutationObserver(function(){ add(d); }).observe(d,{childList:true}); } };
+})();
+</script>
+"""
 # Aplikasi Android: tawarkan APK baru bila /download/versi.json lebih baru dari versi aplikasi (dari user agent "ChartFlowApp/x.y")
 UPD_JS = r"""<dialog id="cfUpd" style="border:none;border-radius:20px;padding:0;width:min(380px,calc(100% - 32px));background:var(--surface);color:var(--fg);box-shadow:0 30px 80px rgba(0,0,0,.3)"><div style="padding:22px;display:flex;flex-direction:column;gap:10px">
 <b style="font-size:17px" id="cfUpdT">🔄 Versi baru ChartFlow</b><div id="cfUpdN" style="font-size:14px;line-height:1.55"></div>
@@ -345,7 +363,7 @@ UPD_JS = r"""<dialog id="cfUpd" style="border:none;border-radius:20px;padding:0;
 </script>
 """
 i = s.rindex("</body>")
-s = s[:i] + BODY_JS + APK_JS + LINK_JS + UPD_JS + ("" if KR else ALARM_JS) + s[i:]
+s = s[:i] + BODY_JS + APK_JS + LINK_JS + UPD_JS + LOCK_JS + ("" if KR else ALARM_JS) + s[i:]
 (out / "index.html").write_text(s, encoding="utf-8")
 shutil.copy(ROOT / "sw.js", out / "sw.js")
 shutil.copytree(ROOT / "icons", out / "icons")

@@ -3,6 +3,11 @@ package id.my.chartflow.app;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.DownloadManager;
+import android.app.KeyguardManager;
+import android.content.SharedPreferences;
+import android.hardware.biometrics.BiometricPrompt;
+import android.os.CancellationSignal;
+import android.widget.Button;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -59,9 +64,16 @@ public class LauncherActivity extends Activity {
 
     static final String AWAL = "https://chartflow.my.id/app/id/";
     static final String DOMAIN = "chartflow.my.id";
-    static final String VERSI = "2.4";
+    static final String VERSI = "2.5";
     static final int MINTA_BERKAS = 1;
     static final int MINTA_NOTIF = 2;
+    static final int MINTA_KUNCI = 3;
+    /** APK 2.5: kunci sidik jari/PIN HP. Dikunci lagi bila aplikasi ditinggal lebih dari 60 detik. */
+    static final long KUNCI_JEDA = 60_000;
+    View tirai;
+    boolean butuhKunci = true, sedangOtentik = false;
+    long keluarPada = 0;
+    Runnable setelahKunci;
 
     WebView web;
     ProgressBar bar;
@@ -123,6 +135,10 @@ public class LauncherActivity extends Activity {
             pembukaMulai = SystemClock.uptimeMillis();
             akar.postDelayed(this::tutupPembuka, 12000); // pengaman bila halaman lambat sekali
         }
+        tirai = buatTirai();
+        tirai.setVisibility(View.GONE);
+        akar.addView(tirai, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         setContentView(akar);
 
         WebSettings s = web.getSettings();
@@ -315,6 +331,12 @@ public class LauncherActivity extends Activity {
 
     @Override
     protected void onActivityResult(int kode, int hasilKode, Intent data) {
+        if (kode == MINTA_KUNCI) {
+            sedangOtentik = false;
+            Runnable r = setelahKunci; setelahKunci = null;
+            if (hasilKode == RESULT_OK && r != null) r.run();
+            return;
+        }
         if (kode != MINTA_BERKAS) {
             super.onActivityResult(kode, hasilKode, data);
             return;
@@ -416,6 +438,29 @@ public class LauncherActivity extends Activity {
         @JavascriptInterface
         public String versi() {
             return VERSI;
+        }
+
+        // ---- APK 2.5: kunci sidik jari / PIN HP (tombol di Pengaturan halaman) ----
+        /** "on" | "off" | "na" (HP belum punya kunci layar) */
+        @JavascriptInterface
+        public String kunci() {
+            if (!kunciBisa()) return "na";
+            return kunciPref().getBoolean("nyala", false) ? "on" : "off";
+        }
+
+        @JavascriptInterface
+        public void kunciNyala() {
+            runOnUiThread(() -> otentik("Aktifkan kunci ChartFlow", () -> {
+                kunciPref().edit().putBoolean("nyala", true).apply(); butuhKunci = false; kabariKunci();
+                Toast.makeText(LauncherActivity.this, "Kunci aktif: ChartFlow minta sidik jari/PIN saat dibuka", Toast.LENGTH_LONG).show();
+            }));
+        }
+
+        @JavascriptInterface
+        public void kunciMati() {
+            runOnUiThread(() -> otentik("Matikan kunci ChartFlow", () -> {
+                kunciPref().edit().putBoolean("nyala", false).apply(); kabariKunci();
+            }));
         }
 
         // ---- APK 2.4: notifikasi HP (dipakai menu Alarm di halaman) ----
@@ -567,10 +612,94 @@ public class LauncherActivity extends Activity {
     }
 
     @Override
+    protected void onStop() {
+        super.onStop();
+        if (!sedangOtentik) keluarPada = SystemClock.elapsedRealtime();
+        try { Widget.perbarui(this); } catch (Exception e) { /* widget tidak wajib */ }
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        if (keluarPada > 0 && SystemClock.elapsedRealtime() - keluarPada > KUNCI_JEDA) butuhKunci = true;
+    }
+
+    @Override
     protected void onResume() {
         super.onResume();
         if (web != null) web.onResume();
         kabariHalaman(); // mis. kembali dari Setelan notifikasi
+        if (kunciPref().getBoolean("nyala", false) && kunciBisa() && butuhKunci) kunciLayar();
+        else if (tirai != null) tirai.setVisibility(View.GONE);
+    }
+
+    // ---------- APK 2.5: kunci ----------
+
+    SharedPreferences kunciPref() { return getSharedPreferences("kunci", MODE_PRIVATE); }
+
+    boolean kunciBisa() {
+        try { return ((KeyguardManager) getSystemService(KEYGUARD_SERVICE)).isDeviceSecure(); } catch (Exception e) { return false; }
+    }
+
+    void kabariKunci() {
+        if (web != null) web.evaluateJavascript("window.CF_KUNCI_UBAH&&window.CF_KUNCI_UBAH('" + (kunciPref().getBoolean("nyala", false) ? "on" : "off") + "')", null);
+    }
+
+    void kunciLayar() {
+        tirai.setVisibility(View.VISIBLE);
+        tirai.bringToFront();
+        otentik("Pakai sidik jari atau PIN HP untuk membuka", () -> { butuhKunci = false; tirai.setVisibility(View.GONE); });
+    }
+
+    /** Minta sidik jari/wajah/PIN HP, lalu jalankan ok. */
+    void otentik(String sub, Runnable ok) {
+        if (sedangOtentik) return;
+        sedangOtentik = true;
+        try {
+            if (Build.VERSION.SDK_INT >= 29) {
+                BiometricPrompt.Builder b = new BiometricPrompt.Builder(this).setTitle("ChartFlow").setSubtitle(sub);
+                if (Build.VERSION.SDK_INT >= 30)
+                    b.setAllowedAuthenticators(android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_WEAK
+                            | android.hardware.biometrics.BiometricManager.Authenticators.DEVICE_CREDENTIAL);
+                else b.setDeviceCredentialAllowed(true);
+                b.build().authenticate(new CancellationSignal(), getMainExecutor(), new BiometricPrompt.AuthenticationCallback() {
+                    @Override public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult r) { sedangOtentik = false; ok.run(); }
+                    @Override public void onAuthenticationError(int kode, CharSequence pesan) { sedangOtentik = false; }
+                });
+            } else {
+                KeyguardManager km = (KeyguardManager) getSystemService(KEYGUARD_SERVICE);
+                Intent i = km.createConfirmDeviceCredentialIntent("ChartFlow", sub);
+                if (i == null) { sedangOtentik = false; ok.run(); return; }
+                setelahKunci = ok;
+                startActivityForResult(i, MINTA_KUNCI);
+            }
+        } catch (Exception e) {
+            sedangOtentik = false;
+            Toast.makeText(this, "Kunci HP tidak tersedia", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    View buatTirai() {
+        FrameLayout f = new FrameLayout(this);
+        f.setBackgroundColor(0xFFF3F5FA);
+        f.setClickable(true); // tahan sentuhan ke halaman di belakang
+        LinearLayout k = new LinearLayout(this);
+        k.setOrientation(LinearLayout.VERTICAL);
+        k.setGravity(Gravity.CENTER_HORIZONTAL);
+        ImageView logo = new ImageView(this);
+        logo.setImageResource(R.drawable.flo_kepala);
+        k.addView(logo, new LinearLayout.LayoutParams(dp(96), dp(96)));
+        TextView t = new TextView(this);
+        t.setText("ChartFlow terkunci");
+        t.setTextSize(18); t.setTypeface(Typeface.DEFAULT_BOLD); t.setTextColor(0xFF1B2733);
+        t.setPadding(0, dp(14), 0, dp(18));
+        k.addView(t);
+        Button b = new Button(this);
+        b.setText("🔓 Buka kunci");
+        b.setOnClickListener(v -> kunciLayar());
+        k.addView(b);
+        f.addView(k, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+        return f;
     }
 
     @Override

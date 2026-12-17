@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/wAkar"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:padding="12dp"
+    android:background="@drawable/widget_latar">
+    <TextView
+        android:id="@+id/wJudul"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="ChartFlow"
+        android:textColor="#1B2733"
+        android:textSize="14sp"
+        android:textStyle="bold"
+        android:maxLines="1"
+        android:ellipsize="end" />
+    <TextView
+        android:id="@+id/wIsi"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:text="Memuat…"
+        android:textColor="#33414F"
+        android:textSize="12.5sp"
+        android:lineSpacingExtra="2dp"
+        android:maxLines="9"
+        android:ellipsize="end" />
+</LinearLayout>

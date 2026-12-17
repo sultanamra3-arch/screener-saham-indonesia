@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="pas" android:enabled="true" android:icon="@drawable/pin_pas"
+        android:shortcutShortLabel="@string/pin_pas" android:shortcutLongLabel="@string/pin_pas">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="id.my.chartflow.app"
+            android:targetClass="id.my.chartflow.app.LauncherActivity" android:data="https://chartflow.my.id/app/id/?dari=pintasan#pas" />
+    </shortcut>
+    <shortcut android:shortcutId="porto" android:enabled="true" android:icon="@drawable/pin_porto"
+        android:shortcutShortLabel="@string/pin_porto" android:shortcutLongLabel="@string/pin_porto">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="id.my.chartflow.app"
+            android:targetClass="id.my.chartflow.app.LauncherActivity" android:data="https://chartflow.my.id/app/id/?dari=pintasan#porto" />
+    </shortcut>
+    <shortcut android:shortcutId="sinyal" android:enabled="true" android:icon="@drawable/pin_sinyal"
+        android:shortcutShortLabel="@string/pin_sinyal" android:shortcutLongLabel="@string/pin_sinyal">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="id.my.chartflow.app"
+            android:targetClass="id.my.chartflow.app.LauncherActivity" android:data="https://chartflow.my.id/app/id/?dari=pintasan#watch" />
+    </shortcut>
+    <shortcut android:shortcutId="kripto" android:enabled="true" android:icon="@drawable/pin_kripto"
+        android:shortcutShortLabel="@string/pin_kripto" android:shortcutLongLabel="@string/pin_kripto">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="id.my.chartflow.app"
+            android:targetClass="id.my.chartflow.app.LauncherActivity" android:data="https://chartflow.my.id/app/kripto/?dari=pintasan" />
+    </shortcut>
+</shortcuts>

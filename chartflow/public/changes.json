@@ -1,6 +1,11 @@
 [
  {
   "d": "2026-12-17",
+  "t": "📱 Aplikasi Android 2.5: widget, pintasan, kunci sidik jari",
+  "x": "Versi 2.5 menambah widget layar utama (kondisi pasar, Di area beli, watchlist), pintasan ikon ke Di area beli/Portofolio/Sinyal/Kripto, dan kunci sidik jari atau PIN HP di Pengaturan; aplikasi lama akan menawarkan pembaruan otomatis."
+ },
+ {
+  "d": "2026-12-17",
   "t": "📈 Grafik mini & 📊 laporan mingguan di Telegram",
   "x": "Di detail saham atau koin pada bot ChartFlow kini ada tombol 📈 Grafik (candlestick ±3 bulan dengan SMA20/50), dan laporan mingguan tiap Senin pagi tentang portofolio dan watchlist bisa dinyalakan di 🔔 Notifikasi."
  },

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_ket">Kondisi pasar, Di area beli, dan watchlist Anda</string>
+    <string name="pin_pas">Di area beli</string>
+    <string name="pin_porto">Portofolio</string>
+    <string name="pin_sinyal">Sinyal hari ini</string>
+    <string name="pin_kripto">Kripto</string>
+</resources>
