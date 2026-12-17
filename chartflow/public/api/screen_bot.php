@@ -24,7 +24,7 @@ function scr_access(array $db, $cid): ?array {
         $code = $c; if (is_owner($v)) $own = true;
         break;
     }
-    return ($own || $code) ? ['owner' => $own, 'code' => $code] : null;
+    return ($own || $code) ? ['owner' => $own, 'code' => $code, 'admin' => (string)$cid === (string)CF_CHAT_ID] : null;
 }
 
 function scr_data(): ?array {
@@ -136,6 +136,7 @@ function scr_menu(array $ctx, array $pf): array {
     $kb = [[scr_btn('🟢 Di area beli (' . $np . ')', 's:pas')]];
     for ($i = 0; $i < count(SCR_ORDER); $i += 2) $kb[] = [$b(SCR_ORDER[$i]), $b(SCR_ORDER[$i + 1])];
     $kb[] = [scr_btn('⭐ Watchlist', 's:w'), scr_btn('⚙️ Saringan', 's:f')];
+    if (!empty($ctx['admin'])) $kb[] = [scr_btn('🛠️ Panel pengelola', 'a:home')];
     return [$t, $kb];
 }
 
