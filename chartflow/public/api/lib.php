@@ -127,7 +127,23 @@ function method_on(array $c, array $names): bool {
 /** Jenis peringatan Telegram yang dimatikan pengguna lewat bot (🔔 Notifikasi): alarm, porto, pas, akun. */
 function tg_on(array $c, string $kind): bool { return !empty($c['tg']) && empty($c['tgoff'][$kind]); }
 function link_tok(string $code): string { return substr(hash_hmac('sha256', $code, CF_SALT . ':tglink'), 0, 24); }
-function money_fmt(float $v, string $m): string { return $m === 'id' ? 'Rp' . number_format($v, 0, ',', '.') : '$' . number_format($v, 2, ',', '.'); }
+function money_fmt(float $v, string $m): string {
+    if ($m === 'kripto' || $m === 'kr') { $d = $v >= 1000 ? 0 : ($v >= 10 ? 2 : ($v >= 1 ? 3 : 6)); $x = number_format($v, $d, ',', '.'); return 'Rp' . ($d ? rtrim(rtrim($x, '0'), ',') : $x); }
+    return $m === 'id' ? 'Rp' . number_format($v, 0, ',', '.') : '$' . number_format($v, 2, ',', '.');
+}
+const CF_MK_NAME = ['id' => 'BEI', 'us' => 'AS', 'kripto' => 'Kripto'];
+/** Alarm indikator (bot): jenis → [teks, fungsi uji atas data saham] */
+function ialarm_kinds(): array {
+    return [
+        's50u' => ['tutup di atas SMA50', function ($o) { return isset($o['sma50']) && $o['sma50'] >= 0; }],
+        's50d' => ['tutup di bawah SMA50', function ($o) { return isset($o['sma50']) && $o['sma50'] < 0; }],
+        's200u' => ['tutup di atas SMA200', function ($o) { return isset($o['sma200']) && $o['sma200'] >= 0; }],
+        's200d' => ['tutup di bawah SMA200', function ($o) { return isset($o['sma200']) && $o['sma200'] < 0; }],
+        'r2lo' => ['RSI(2) di bawah 10', function ($o) { return isset($o['rsi2']) && $o['rsi2'] < 10; }],
+        'r14lo' => ['RSI(14) di bawah 30', function ($o) { return isset($o['rsi14']) && $o['rsi14'] < 30; }],
+        'r14hi' => ['RSI(14) di atas 70', function ($o) { return isset($o['rsi14']) && $o['rsi14'] > 70; }],
+    ];
+}
 const CF_ALARM_MAX = 30;
 
 // ---- notifikasi APK (APK 2.4+): kotak masuk per akun, diambil aplikasi tiap ±15 menit lewat inbox.php

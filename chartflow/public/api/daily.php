@@ -28,7 +28,7 @@ $day = (string)($d['priceDate'] ?? '');
 if (!$d) $out['watch'] = 'data belum ada';
 elseif ($m !== 'kr' && !empty($d['intraday'])) $out['watch'] = 'harga sementara, tunggu penutupan';
 elseif (($db['daily'][$m] ?? '') === $day) $out['watch'] = 'sudah dikirim untuk ' . $day;
-else { $db['daily'][$m] = $day; $out['watch'] = more_daily_watch($db, $m); }
+else { $db['daily'][$m] = $day; $out['watch'] = more_daily_watch($db, $m); $out['grup'] = ext_group_daily($db, $m); }
 
 // pengingat masa berlaku: sekali per hari (WIB)
 $today = (new DateTime('now', new DateTimeZone('Asia/Jakarta')))->format('Y-m-d');

@@ -26,6 +26,7 @@ if (isset($u['callback_query'])) {
     $q = $u['callback_query'];
     if (strpos((string)($q['data'] ?? ''), 's:') === 0) { scr_handle_callback($q); exit; }   // screening (screen_bot.php)
     if (strpos((string)($q['data'] ?? ''), 'a:') === 0) { adm_handle_callback($q); exit; }   // panel pengelola (admin_bot.php)
+    if (strpos((string)($q['data'] ?? ''), 'gr:') === 0) { ext_group_cb($q); exit; }   // ringkasan grup (bot_extra.php)
     if ((string)($q['message']['chat']['id'] ?? '') !== (string)CF_CHAT_ID) exit;
     $p = explode(':', (string)($q['data'] ?? ''));
     [$fh, $db] = db_open();
@@ -55,6 +56,7 @@ if (isset($u['callback_query'])) {
 
 // ---- perintah teks
 $m = $u['message'] ?? null;
+if ($m && ext_group_cmd($m)) exit;   // /grup di grup Telegram (bot_extra.php)
 // pengguna menghubungkan Telegram-nya untuk alarm harga: /start <token dari website>, /stop untuk memutus
 if ($m && ((string)($m['chat']['id'] ?? '') !== (string)CF_CHAT_ID || preg_match('#^/(start\s+[a-f0-9]{24}|stop)\b#', trim((string)($m['text'] ?? ''))))) {
     $cid = $m['chat']['id'] ?? null; $txt = trim((string)($m['text'] ?? ''));

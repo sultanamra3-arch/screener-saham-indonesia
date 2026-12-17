@@ -69,6 +69,7 @@ Pertanyaan Flo hari ini: $flo";
 <b>Habis ≤ 7 hari</b> (" . count($soon) . '):';
         foreach (array_slice($soon, 0, 8, true) as $k => $v) $kb[] = [adm_btn('⏳ ' . mb_substr((string)($v['name'] ?? $k), 0, 22) . ' · ' . fmt_date((int)$v['exp']), "a:u:$k:a:0")];
     }
+    if (!empty($db['grp'])) $t .= "\n\n<b>Grup ringkasan</b>: " . h(implode(', ', array_map(function ($g) { return ($g['title'] ?? 'grup') . ' (' . implode('/', array_map(function ($m) { return SCR_MK[$m]; }, array_keys($g['mk'] ?? []))) . ')'; }, $db['grp'])));
     $kb[] = [adm_btn('🔄 Muat ulang', 'a:st'), adm_btn('🏠 Panel', 'a:home')];
     return [$t, $kb];
 }

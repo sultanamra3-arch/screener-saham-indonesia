@@ -83,7 +83,7 @@ function scr_data(string $mk = 'id'): ?array {
         $rows[] = $x;
     }
     $c = ['_mt' => $mt, 'priceDate' => $d['priceDate'] ?? null, 'intraday' => $d['intraday'] ?? null, 'market' => $d['market'] ?? null,
-        'lamp' => $d['lamp'] ?? null, 'mom' => ['next' => $d['mom']['next'] ?? null], 'stocks' => $rows];
+        'lamp' => $d['lamp'] ?? null, 'mom' => array_intersect_key($d['mom'] ?? [], array_flip(['next', 'n', 'win', 'avg', 'med', 'cagr', 'dd', 'from', 'yearly'])), 'stocks' => $rows];
     if (!is_dir($dir)) @mkdir($dir, 0750, true);
     $tmp = "$cf." . getmypid();
     if (@file_put_contents($tmp, '<?php return ' . var_export($c, true) . ';') !== false) {
@@ -235,9 +235,11 @@ function scr_menu(array $ctx, array $pf): array {
         for ($i = 0; $i < count(SCR_ORDER); $i += 2) $kb[] = [$b(SCR_ORDER[$i]), $b(SCR_ORDER[$i + 1])];
     }
     $kb[] = [scr_btn('⭐ Watchlist', 's:w'), scr_btn('💼 Portofolio', 's:pf')];
-    $kb[] = $mk === 'kr' ? [scr_btn('🫧 Tanya Flo', 's:fl'), scr_btn('⚙️ Saringan', 's:f')]
-        : [scr_btn('🔔 Alarm saya', 's:al'), scr_btn('📅 Dividen', 's:dv')];
-    if ($mk !== 'kr') $kb[] = [scr_btn('🫧 Tanya Flo', 's:fl'), scr_btn('⚙️ Saringan', 's:f')];
+    $kb[] = [scr_btn('🔔 Alarm saya', 's:al'), scr_btn('📉 Rekam jejak', 's:rj')];
+    if ($mk === 'kr') $kb[] = [scr_btn('🫧 Tanya Flo', 's:fl'), scr_btn('⚙️ Saringan', 's:f')];
+    else $kb[] = [scr_btn('📅 Dividen', 's:dv')];
+    if ($mk !== 'kr') $kb[count($kb) - 1] = [scr_btn('📅 Dividen', 's:dv'), scr_btn('🫧 Tanya Flo', 's:fl')];
+    if ($mk !== 'kr') $kb[] = [scr_btn('⚙️ Saringan', 's:f')];
     if ($ctx['code']) $kb[] = [scr_btn('🔔 Notifikasi', 's:nt')];
     if (!empty($ctx['admin'])) $kb[] = [scr_btn('🛠️ Panel pengelola', 'a:home')];
     return [$t, $kb];
@@ -397,7 +399,7 @@ function scr_detail(array $ctx, string $mk, string $tk, string $back = 'menu', i
     if ($ctx['code']) $r[] = scr_btn(in_array($tk, scr_stars($ctx, $mk), true) ? '✩ Hapus dari watchlist' : '⭐ Watchlist', "s:st:$mk:$tk:$back:$pg");
     $r2 = [];
     if ($ctx['code']) $r2[] = scr_btn('✅ Sudah beli', "s:b:$mk:$tk:$back:$pg");
-    if ($ctx['code'] && $mk !== 'kr') $r2[] = scr_btn('🔔 Alarm', "s:al:$mk:$tk:$back:$pg");
+    if ($ctx['code']) $r2[] = scr_btn('🔔 Alarm', "s:al:$mk:$tk:$back:$pg");
     $r2[] = scr_btn('📈 Grafik', "s:g:$mk:$tk");
     $r2[] = scr_btn('🫧 Tanya Flo', 's:fl');
     $bk = $back === 'pf' ? ['◀️ Kembali ke Portofolio', 's:pf'] : ($back === 'dv' ? ['◀️ Kembali ke Dividen', 's:dv'] : null);
@@ -485,7 +487,7 @@ function scr_handle_callback(array $q): void {
     if (!$ctx) { db_close($fh); $ans('Kode akses tidak aktif.'); if ($cid) scr_denied($cid); return; }
     $pf = scr_prefs($db, $cid); $a = $p[1] ?? 'menu'; $save = false;
     if (now() - (int)($db['scrseen'][(string)$cid] ?? 0) > 21600) { $db['scrseen'][(string)$cid] = now(); db_save($fh, $db); [$fh, $db] = db_open(); }   // untuk 📈 Statistik
-    if (in_array($a, ['pf', 'dv', 'al', 'aa', 'ax', 'ah', 'fl', 'rq', 'b', 'bm', 'sj', 'nt', 'g'], true)) {   // bot_more.php
+    if (in_array($a, ['pf', 'dv', 'al', 'aa', 'ax', 'ah', 'fl', 'rq', 'b', 'bm', 'sj', 'nt', 'g', 'ai', 'ia', 'ix', 'rj'], true)) {   // bot_more.php
         db_close($fh);
         $v = more_callback($q, $p, $ctx, $pf, $cid, $ans);
         if ($v) scr_edit($cid, $msg, $v);

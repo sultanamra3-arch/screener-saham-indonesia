@@ -1,6 +1,11 @@
 [
  {
   "d": "2026-12-17",
+  "t": "🤖 Bot: rekam jejak metode, alarm indikator & kripto, ringkasan grup",
+  "x": "Bot ChartFlow kini menampilkan 📉 rekam jejak tiap metode (hasil uji dan sinyal yang dicatat), alarm indikator seperti tembus SMA50 atau RSI rendah, alarm harga untuk kripto (berisiko sangat tinggi), dan ringkasan harian yang bisa dikirim ke grup Telegram komunitas."
+ },
+ {
+  "d": "2026-12-17",
   "t": "⚠️ Tanda FF untuk free float sangat kecil",
   "x": "Saham BEI yang belum HSC tetapi perkiraan free float-nya 10% atau kurang (data Yahoo) kini diberi tanda FF sebagai peringatan berisiko masuk daftar HSC; daftar HSC sendiri kini diperbarui otomatis tiap hari bursa."
  },

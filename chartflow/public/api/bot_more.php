@@ -170,13 +170,13 @@ function more_do_sell(array $ctx, string $mk, string $id, string $txt): array {
 
 // ---------- 🔔 alarm harga (disimpan di db['alarms'][kode], dicek alarm_check.php)
 function more_tick(float $p, string $mk, bool $up): float {
+    if ($mk === 'kr') { $d = $p >= 1000 ? 0 : ($p >= 10 ? 2 : ($p >= 1 ? 3 : 6)); return round($p, $d); }
     if ($mk !== 'id') return round($p, 2);
     $f = $p < 200 ? 1 : ($p < 500 ? 2 : ($p < 2000 ? 5 : ($p < 5000 ? 10 : 25)));   // fraksi harga BEI
     return $up ? ceil($p / $f) * $f : floor($p / $f) * $f;
 }
 function more_alarm_menu(array $ctx, string $mk, string $tk, string $back, int $pg): array {
     if (!$ctx['code']) return more_need_code();
-    if ($mk === 'kr') return ['Alarm harga belum tersedia untuk kripto.', [[scr_btn('◀️ Kembali', "s:d:$mk:$tk:$back:$pg")]]];
     $o = scr_find($mk, $tk); $p = (float)($o['price'] ?? 0);
     if (!$p) return ['Harga ' . h($tk) . ' belum tersedia.', [[scr_btn('◀️ Menu', 's:menu')]]];
     $b = function (string $op, float $pct) use ($mk, $tk, $p) {
@@ -185,25 +185,49 @@ function more_alarm_menu(array $ctx, string $mk, string $tk, string $back, int $
     };
     $t = '🔔 <b>Alarm harga ' . h($tk) . '</b> · ' . SCR_MK[$mk] . "\nSekarang " . scr_px($p, $mk) . ".\nPilih batas. Alarm dikirim ke Telegram ini (dan aplikasi Android bila aktif) saat data berikutnya menyentuh harga itu, lalu mati sendiri.";
     return [$t, [[$b('le', -5), $b('le', -10)], [$b('ge', 5), $b('ge', 10)],
-        [scr_btn('✍️ Harga lain', "s:ah:$mk:$tk"), scr_btn('📋 Alarm saya', 's:al')], [scr_btn('◀️ Kembali', "s:d:$mk:$tk:$back:$pg")]]];
+        [scr_btn('✍️ Harga lain', "s:ah:$mk:$tk"), scr_btn('📐 Alarm indikator', "s:ai:$mk:$tk")],
+        [scr_btn('📋 Alarm saya', 's:al'), scr_btn('◀️ Kembali', "s:d:$mk:$tk:$back:$pg")]]];
+}
+function more_ialarm_menu(array $ctx, string $mk, string $tk): array {
+    if (!$ctx['code']) return more_need_code();
+    $o = scr_find($mk, $tk); if (!$o) return ['Kode tidak ditemukan.', [[scr_btn('◀️ Menu', 's:menu')]]];
+    $K = ialarm_kinds(); $opt = [];
+    if (isset($o['sma50'])) $opt[] = $o['sma50'] < 0 ? 's50u' : 's50d';
+    if (isset($o['sma200'])) $opt[] = $o['sma200'] < 0 ? 's200u' : 's200d';
+    if (isset($o['rsi2']) && $o['rsi2'] >= 10) $opt[] = 'r2lo';
+    if (isset($o['rsi14'])) { if ($o['rsi14'] >= 30) $opt[] = 'r14lo'; if ($o['rsi14'] <= 70) $opt[] = 'r14hi'; }
+    $t = '📐 <b>Alarm indikator ' . h($tk) . '</b> · ' . SCR_MK[$mk] . "\nSekarang: harga " . scr_px($o['price'] ?? null, $mk)
+        . (isset($o['sma50']) ? ' · ' . ($o['sma50'] >= 0 ? 'di atas' : 'di bawah') . ' SMA50' : '') . (isset($o['sma200']) ? ' · ' . ($o['sma200'] >= 0 ? 'di atas' : 'di bawah') . ' SMA200' : '')
+        . (isset($o['rsi2']) ? ' · RSI(2) ' . scr_num($o['rsi2']) : '') . (isset($o['rsi14']) ? ' · RSI(14) ' . scr_num($o['rsi14']) : '')
+        . "\n\nPilih kondisi. Dicek setiap pembaruan data; berbunyi sekali lalu mati.";
+    $kb = []; foreach ($opt as $k) $kb[] = [scr_btn('📐 ' . $K[$k][0], "s:ia:$mk:$tk:$k")];
+    if (!$opt) $t .= "\n\nData indikator untuk kode ini belum tersedia.";
+    $kb[] = [scr_btn('◀️ Alarm harga', "s:al:$mk:$tk:menu:0")];
+    return [$t, $kb];
 }
 function more_alarm_add(array &$db, string $code, string $mk, string $tk, string $op, float $p): string {
     $list = $db['alarms'][$code] ?? [];
     if (!($p > 0) || !preg_match('/^[A-Z0-9.\-]{1,12}$/', $tk)) return 'Harga tidak valid.';
     if (count($list) >= CF_ALARM_MAX) return 'Maksimal ' . CF_ALARM_MAX . ' alarm aktif. Hapus yang lama dulu.';
-    foreach ($list as $x) if ($x['m'] === $mk && $x['t'] === $tk && $x['op'] === $op && abs($x['p'] - $p) < 1e-9) return 'Alarm yang sama sudah ada.';
+    foreach ($list as $x) if ($x['m'] === ($mk === 'kr' ? 'kripto' : $mk) && $x['t'] === $tk && $x['op'] === $op && abs($x['p'] - $p) < 1e-9) return 'Alarm yang sama sudah ada.';
+    $mk = $mk === 'kr' ? 'kripto' : $mk;   // nama pasar di alarm_check.php
     $list[] = ['id' => rnd(4), 'm' => $mk, 't' => $tk, 'op' => $op === 'ge' ? 'ge' : 'le', 'p' => $p, 'note' => 'dari bot Telegram', 'c' => now()];
     $db['alarms'][$code] = $list;
     return '';
 }
 function more_alarm_list(array $ctx, array $db, string $note = ''): array {
     if (!$ctx['code']) return more_need_code();
-    $list = $db['alarms'][$ctx['code']] ?? [];
-    $t = ($note !== '' ? $note . "\n\n" : '') . '📋 <b>Alarm saya</b>: ' . count($list) . ' aktif (maks. ' . CF_ALARM_MAX . ')';
-    if (!$list) $t .= "\n\nBelum ada. Buka detail saham lalu tekan 🔔 Alarm.";
-    $kb = [];
+    $list = $db['alarms'][$ctx['code']] ?? []; $ind = $db['ialarms'][$ctx['code']] ?? [];
+    $t = ($note !== '' ? $note . "\n\n" : '') . '📋 <b>Alarm saya</b>: ' . count($list) . ' harga · ' . count($ind) . ' indikator (maks. ' . CF_ALARM_MAX . ' tiap jenis)';
+    if (!$list && !$ind) $t .= "\n\nBelum ada. Buka detail saham atau koin lalu tekan 🔔 Alarm.";
+    $kb = []; $K = ialarm_kinds();
+    foreach (array_slice($ind, 0, 15) as $a) {
+        $mk = ['us' => 'us', 'kripto' => 'kr'][$a['m']] ?? 'id';
+        $t .= "\n• 📐 <b>" . h($a['t']) . '</b> ' . h($K[$a['k']][0] ?? $a['k']) . ' · ' . SCR_MK[$mk];
+        $kb[] = [scr_btn('🗑️ ' . $a['t'] . ' ' . ($K[$a['k']][0] ?? ''), 's:ix:' . $a['id'])];
+    }
     foreach (array_slice($list, 0, 20) as $a) {
-        $mk = $a['m'] === 'us' ? 'us' : 'id';
+        $mk = ['us' => 'us', 'kripto' => 'kr'][$a['m']] ?? 'id';
         $t .= "\n• <b>" . h($a['t']) . '</b> ' . ($a['op'] === 'le' ? '≤ ' : '≥ ') . scr_px($a['p'], $mk) . ' · ' . SCR_MK[$mk];
         $kb[] = [scr_btn('🗑️ Hapus ' . $a['t'] . ($a['op'] === 'le' ? ' ≤ ' : ' ≥ ') . scr_px($a['p'], $mk), 's:ax:' . $a['id'])];
     }
@@ -383,6 +407,24 @@ function more_callback(array $q, array $p, array $ctx, array $pf, $cid, callable
             [$fh, $db] = db_open();
             if ($ctx['code']) { $db['alarms'][$ctx['code']] = array_values(array_filter($db['alarms'][$ctx['code']] ?? [], function ($x) use ($p) { return $x['id'] !== (string)($p[2] ?? ''); })); if (!$db['alarms'][$ctx['code']]) unset($db['alarms'][$ctx['code']]); }
             db_save($fh, $db); $ans('Alarm dihapus'); return more_alarm_list($ctx, $db);
+        case 'ai':   // 📐 pilih alarm indikator
+            $ans(); return more_ialarm_menu($ctx, scr_mk((string)($p[2] ?? 'id')), (string)($p[3] ?? ''));
+        case 'ia':   // pasang alarm indikator
+            if (!$ctx['code']) { $ans(); return more_need_code(); }
+            $mk = scr_mk((string)($p[2] ?? 'id')); $tk = (string)($p[3] ?? ''); $k = (string)($p[4] ?? '');
+            [$fh, $db] = db_open(); $L = $db['ialarms'][$ctx['code']] ?? []; $err = '';
+            if (!isset(ialarm_kinds()[$k]) || !scr_find($mk, $tk)) $err = 'Pilihan tidak valid.';
+            elseif (count($L) >= CF_ALARM_MAX) $err = 'Maksimal ' . CF_ALARM_MAX . ' alarm indikator.';
+            else foreach ($L as $x) if ($x['t'] === $tk && $x['k'] === $k) $err = 'Alarm yang sama sudah ada.';
+            if ($err === '') { $L[] = ['id' => rnd(4), 'm' => ['id' => 'id', 'us' => 'us', 'kr' => 'kripto'][$mk], 't' => $tk, 'k' => $k, 'c' => now()]; $db['ialarms'][$ctx['code']] = $L; db_save($fh, $db); } else db_close($fh);
+            $ans($err === '' ? 'Alarm indikator dipasang' : $err);
+            return more_alarm_list($ctx, $db, $err !== '' ? '⚠️ ' . $err : '✅ Alarm indikator dipasang: <b>' . h($tk) . '</b> ' . h(ialarm_kinds()[$k][0]));
+        case 'ix':   // hapus alarm indikator
+            [$fh, $db] = db_open();
+            if ($ctx['code']) { $db['ialarms'][$ctx['code']] = array_values(array_filter($db['ialarms'][$ctx['code']] ?? [], function ($x) use ($p) { return $x['id'] !== (string)($p[2] ?? ''); })); if (!$db['ialarms'][$ctx['code']]) unset($db['ialarms'][$ctx['code']]); }
+            db_save($fh, $db); $ans('Alarm dihapus'); return more_alarm_list($ctx, $db);
+        case 'rj':   // 📉 rekam jejak metode (bot_extra.php)
+            $ans(); return ext_track($ctx, $pf);
         case 'ah':   // harga lain: minta ketikan
             if (!$ctx['code']) { $ans(); return more_need_code(); }
             $mk = scr_mk((string)($p[2] ?? 'id')); $tk = (string)($p[3] ?? '');
@@ -417,7 +459,11 @@ function more_callback(array $q, array $p, array $ctx, array $pf, $cid, callable
             if (!$ctx['code']) { $ans(); return more_need_code(); }
             [$fh, $db] = db_open(); $code = $ctx['code']; $msg = '';
             $k = (string)($p[2] ?? ''); $m2 = ['id' => 'id', 'us' => 'us', 'kr' => 'kripto'][(string)($p[3] ?? '')] ?? null;
-            if ($k === 'wk') {   // laporan mingguan: pilihan ikut (bawaan mati)
+            if ($k === 'pm') {   // portofolio ikut pilihan metode (bawaan: semua metode)
+                $on = empty($db['codes'][$code]['pm']);
+                if ($on) $db['codes'][$code]['pm'] = 1; else unset($db['codes'][$code]['pm']);
+                $msg = $on ? 'Portofolio ikut pilihan metode' : 'Portofolio: semua metode';
+            } elseif ($k === 'wk') {   // laporan mingguan: pilihan ikut (bawaan mati)
                 $on = empty($db['codes'][$code]['wk']);
                 if ($on) $db['codes'][$code]['wk'] = 1; else unset($db['codes'][$code]['wk']);
                 $msg = $on ? 'Dinyalakan' : 'Dimatikan';
@@ -468,7 +514,8 @@ function more_notif(array $c): array {
         . "\n" . $ok(!empty($c['wk'])) . ' 📊 Laporan mingguan (Senin pagi)'
         . "\n" . $ok(empty($c['tgoff']['akun'])) . ' Pengingat kode akses hampir habis'
         . "\n📐 Metode untuk 🟢 dan 🌅: " . ($offM ? count(CF_MNAME) - count($offM) . ' dari ' . count(CF_MNAME) . ' (mati: ' . h(implode(', ', array_map(function ($m) { return CF_MNAME[$m]; }, $offM))) . ')' : 'semua 8')
-        . "\n\n<i>Setelan 🟢 Di area beli dan metodenya berlaku juga untuk notifikasi aplikasi Android. Peringatan portofolio tetap dikirim untuk semua metode supaya batas rugi posisi Anda tidak terlewat.</i>";
+        . "\n💼 Portofolio: " . (!empty($c['pm']) ? 'hanya metode yang menyala' : 'semua metode (disarankan, supaya batas rugi tidak terlewat)')
+        . "\n\n<i>Setelan 🟢 Di area beli dan metodenya berlaku juga untuk notifikasi aplikasi Android.</i>";
     $b = function (bool $on, string $t, string $cb) { return scr_btn(($on ? '✅ ' : '☐ ') . $t, $cb); };
     $kb = [
         [$b(empty($c['tgoff']['alarm']), 'Alarm harga', 's:nt:alarm'), $b(empty($c['tgoff']['porto']), 'Portofolio', 's:nt:porto')],
@@ -477,6 +524,7 @@ function more_notif(array $c): array {
     ];
     $row = [];
     foreach (CF_MNAME as $id => $nm) { $row[] = $b(empty($c['tgm'][$id]), $id === 'qvalue' ? 'Q. Value' : $nm, "s:nt:m:$id"); if (count($row) === 2) { $kb[] = $row; $row = []; } }
+    $kb[] = [$b(!empty($c['pm']), '💼 Porto ikut metode', 's:nt:pm')];
     $kb[] = [$b(!empty($c['wk']), '📊 Mingguan', 's:nt:wk'), $b(empty($c['tgoff']['akun']), 'Pengingat akun', 's:nt:akun')];
     $kb[] = [scr_btn('◀️ Menu', 's:menu')];
     return [$t, $kb];

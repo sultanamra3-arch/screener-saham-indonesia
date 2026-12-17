@@ -3,7 +3,7 @@
 // taruh di kotak masuk notifikasi APK (inbox.php), matikan alarm yang berbunyi.
 require __DIR__ . '/lib.php';
 if (!hash_equals(CF_HOOK_SECRET, (string)($_POST['k'] ?? ''))) { http_response_code(403); exit; }
-$m = ($_POST['m'] ?? '') === 'us' ? 'us' : 'id';
+$m = ['us' => 'us', 'kripto' => 'kripto'][(string)($_POST['m'] ?? '')] ?? 'id';
 $base = realpath(__DIR__ . '/../_appfiles/' . $m . '/data');
 $d = $base ? json_decode((string)@file_get_contents($base . '/stocks.json'), true) : null;
 if (!$d || empty($d['stocks'])) json_out(['ok' => false, 'msg' => 'data belum ada'], 500);
@@ -21,7 +21,7 @@ $hl = function (string $t) use ($base, $day, &$px) {   // harga tertinggi/terend
 };
 [$fh, $db] = db_open();
 $sent = 0; $hits = 0; $app = 0; $now = now();
-$MK = $m === 'id' ? 'BEI' : 'AS';
+$MK = CF_MK_NAME[$m];
 foreach ($db['alarms'] ?? [] as $code => $list) {
     $c = $db['codes'][$code] ?? null;
     if (!$c || ($c['status'] ?? '') !== 'active' || ($c['exp'] ?? 0) < $now) continue;
@@ -52,7 +52,7 @@ foreach ($db['alarms'] ?? [] as $code => $list) {
             $okApp = true; $app++;
         }
         $r = !$toTg ? null : tg('sendMessage', ['chat_id' => $c['tg'], 'parse_mode' => 'HTML', 'disable_web_page_preview' => true,
-            'text' => "🔔 <b>Alarm harga ChartFlow</b> (" . ($m === 'id' ? 'BEI' : 'AS') . ")\n\n" . implode("\n\n", $msg) . "\n\nAlarm ini sudah dimatikan. Pasang lagi di https://chartflow.my.id bila perlu.\n<i>Harga dari pembaruan data terakhir, bukan real-time.</i>"]);
+            'text' => "🔔 <b>Alarm harga ChartFlow</b> (" . $MK . ")\n\n" . implode("\n\n", $msg) . "\n\nAlarm ini sudah dimatikan. Pasang lagi di https://chartflow.my.id bila perlu.\n<i>Harga dari pembaruan data terakhir, bukan real-time.</i>"]);
         if (!empty($r['ok'])) $sent++;
         elseif ($toTg && ($r['error_code'] ?? 0) === 403) unset($db['codes'][$code]['tg']); // bot diblokir pengguna
         if (!empty($r['ok']) || $okApp) {
@@ -64,6 +64,28 @@ foreach ($db['alarms'] ?? [] as $code => $list) {
     }
     if ($keep) $db['alarms'][$code] = $keep; else unset($db['alarms'][$code]);
 }
+// ---- alarm indikator dari bot Telegram (db ialarms): SMA50/SMA200/RSI, sekali bunyi lalu mati
+$byT0 = []; foreach ($d['stocks'] as $o) if (isset($o['ticker'])) $byT0[$o['ticker']] = $o;
+$K = ialarm_kinds(); $isent = 0;
+foreach ($db['ialarms'] ?? [] as $code => $list) {
+    $c = $db['codes'][$code] ?? null;
+    if (!$c || ($c['status'] ?? '') !== 'active' || ($c['exp'] ?? 0) < $now) continue;
+    $toApp = app_active($c); $toTg = tg_on($c, 'alarm');
+    $keep = []; $msg = [];
+    foreach ($list as $a) {
+        $o = $byT0[$a['t']] ?? null;
+        if ($a['m'] !== $m || !$o || !isset($K[$a['k']]) || !$K[$a['k']][1]($o) || (!$toTg && !$toApp)) { $keep[] = $a; continue; }
+        $msg[] = '<b>' . h($a['t']) . '</b> ' . $K[$a['k']][0] . ' · sekarang ' . money_fmt((float)($o['price'] ?? 0), $m);
+        if ($toApp) inbox_add($db, $code, 'alarm', '📐 ' . $a['t'] . ' ' . $K[$a['k']][0], 'Harga terakhir ' . money_fmt((float)($o['price'] ?? 0), $m) . ' (' . $MK . '). Alarm indikator sudah dimatikan.', '/app/' . $m . '/#t=' . $a['t']);
+    }
+    if ($msg && $toTg) {
+        $r = tg('sendMessage', ['chat_id' => $c['tg'], 'parse_mode' => 'HTML', 'text' => "📐 <b>Alarm indikator ChartFlow</b> ($MK)\n\n" . implode("\n", $msg) . "\n\nAlarm ini sudah dimatikan. Pasang lagi lewat bot bila perlu.\n<i>Dari data penutupan/pembaruan terakhir, bukan real-time.</i>"]);
+        if (!empty($r['ok'])) $isent++;
+    }
+    if ($keep) $db['ialarms'][$code] = $keep; else unset($db['ialarms'][$code]);
+}
+if ($m === 'kripto') { db_save($fh, $db); json_out(['ok' => true, 'm' => $m, 'date' => $day, 'hits' => $hits, 'sent' => $sent, 'ind' => $isent, 'app' => $app]); }
+
 // ---- peringatan portofolio per pengguna (aturan inti yang sama dengan tab Portofolio)
 $byT = []; foreach ($d['stocks'] as $o) if (isset($o['ticker'])) $byT[$o['ticker']] = $o;
 $cyc = json_decode((string)@file_get_contents($base . '/cycles.json'), true) ?: [];
@@ -90,6 +112,7 @@ foreach ($db['codes'] as $code => $c) {
         $t = (string)($ps['code'] ?? ''); $o = $byT[$t] ?? null; $id = (string)($ps['id'] ?? '');
         if (!$o || empty($o['price']) || $id === '') continue;
         $p = (float)$o['price']; $buy = (float)($ps['price'] ?? 0); $meth = (string)($ps['method'] ?? 'lain');
+        if (!empty($c['pm']) && isset(CF_MNAME[$meth]) && !method_on($c, [$meth])) continue;   // pengguna: portofolio ikut pilihan metode (bot 🔔 Notifikasi)
         $st = $o['m'][$meth] ?? null;
         $stop = !empty($ps['stop']) ? (float)$ps['stop'] : null; $target = !empty($ps['target']) ? (float)$ps['target'] : null;
         $ev = [];

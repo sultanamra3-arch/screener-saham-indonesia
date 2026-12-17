@@ -246,3 +246,97 @@ function ext_hsc_preview(array &$db, string $txt, ?string $force = null): array 
     if ($mode === 'full' && count($rem) > 30) $t .= "\n\n⚠️ Banyak saham keluar dari daftar. Pastikan yang ditempel adalah daftar lengkap.";
     return [$t, [[adm_btn('✅ Simpan', 'a:hs:ok'), adm_btn('Batal', 'a:hs')]]];
 }
+
+// ---------- 📉 rekam jejak metode
+function ext_json(string $mk, string $f): ?array {
+    $p = __DIR__ . '/../_appfiles/' . SCR_DIR[scr_mk($mk)] . '/data/' . $f;
+    $j = is_file($p) ? json_decode((string)file_get_contents($p), true) : null;
+    return is_array($j) ? $j : null;
+}
+function ext_track(array $ctx, array $pf): array {
+    $mk = $pf['mk']; $d = scr_data($mk);
+    $t = '📉 <b>Rekam jejak metode</b> · ' . SCR_MK[$mk] . "\n";
+    if ($mk === 'kr') {
+        $m = $d['mom'] ?? [];
+        if (empty($m['n'])) return [$t . "\nBelum ada data uji.", [scr_mk_row($mk), [scr_btn('◀️ Menu', 's:menu')]]];
+        $t .= "\n⚡ <b>Momentum 90 hari</b> (uji sejak " . scr_date($m['from'] ?? null) . ")\n" . (int)$m['n'] . ' rotasi · menang ' . scr_num($m['win'] ?? null, 0) . '% · rata-rata ' . scr_num($m['avg'] ?? null) . '%/rotasi'
+            . "\nPertumbuhan tahunan " . scr_num($m['cagr'] ?? null) . '% · penurunan terdalam ' . scr_num($m['dd'] ?? null) . '%';
+        if (!empty($m['yearly'])) { $y = []; foreach ($m['yearly'] as $k => $v) $y[] = $k . ' ' . ($v >= 0 ? '+' : '') . scr_num($v, 0) . '%'; $t .= "\nPer tahun: " . h(implode(' · ', $y)); }
+        return [$t . "\n\n<i>Hasil uji masa lalu, bukan jaminan hasil ke depan. Kripto berisiko sangat tinggi.</i>", [scr_mk_row($mk), [scr_btn('◀️ Menu', 's:menu')]]];
+    }
+    $lt = ext_json($mk, 'longtest.json'); $sg = ext_json($mk, 'signals.json');
+    $by = []; foreach (($d['stocks'] ?? []) as $o) $by[$o['ticker']] = $o;
+    if ($lt) $t .= "<i>Uji " . scr_date($lt['from'] ?? null) . ' – ' . scr_date($lt['to'] ?? null) . '</i>';
+    if ($sg) $t .= ($lt ? '<i> · ' : '<i>') . 'sinyal dicatat maju sejak ' . scr_date($sg['started'] ?? null) . '</i>';
+    foreach (SCR_ORDER as $mid) {
+        $L = [];
+        if (!empty($lt['methods'][$mid])) { $x = $lt['methods'][$mid];
+            $L[] = '🧪 uji: ' . (int)$x['n'] . ' transaksi · menang ' . scr_num($x['win'], 0) . '% · rata-rata ' . ($x['avg'] >= 0 ? '+' : '') . scr_num($x['avg']) . '% · untung di ' . (int)$x['yp'] . '/' . (int)$x['y'] . ' tahun'; }
+        if ($sg) {
+            $pos = $sg['pos'][$mid] ?? []; $rs = [];
+            foreach ($pos as $tk => $x) { $o = $by[$tk] ?? null; if ($o && !empty($x['bp']) && isset($o['price'])) $rs[] = ((float)$o['price'] / (float)$x['bp'] - 1) * 100; }
+            $cl = array_values(array_filter($sg['closed'] ?? [], function ($x) use ($mid) { return ($x['m'] ?? '') === $mid; }));
+            $cr = array_map(function ($x) { return (float)($x['ret'] ?? 0); }, $cl);
+            if ($pos) $L[] = '📌 dipegang ' . count($pos) . ' saham · rata-rata ' . ($rs ? ((array_sum($rs) / count($rs) >= 0 ? '+' : '') . scr_num(array_sum($rs) / count($rs)) . '%') : '–') . ' (belum dijual)';
+            if ($cl) $L[] = '✅ selesai ' . count($cl) . ' · menang ' . scr_num(count(array_filter($cr, function ($v) { return $v > 0; })) / count($cr) * 100, 0) . '% · rata-rata ' . (array_sum($cr) / count($cr) >= 0 ? '+' : '') . scr_num(array_sum($cr) / count($cr)) . '%';
+        }
+        if ($L) $t .= "\n\n" . SCR_ICON[$mid] . ' <b>' . SCR_NAME[$mid] . "</b>\n" . implode("\n", $L);
+    }
+    if (!$lt && !$sg) $t .= "\nData rekam jejak belum tersedia di server.";
+    return [$t . "\n\n<i>Hasil masa lalu dan sinyal yang dicatat otomatis, bukan jaminan hasil ke depan. Biaya transaksi belum dihitung pada catatan maju.</i>",
+        [scr_mk_row($mk), [['text' => '📏 Rincian di ChartFlow', 'url' => SCR_SITE . '/app/' . SCR_DIR[$mk] . '/#uji'], scr_btn('◀️ Menu', 's:menu')]]];
+}
+
+// ---------- 👥 ringkasan harian ke grup Telegram (diaktifkan pengelola dengan /grup di grup itu)
+function ext_group_cmd(array $m): bool {
+    $chat = $m['chat'] ?? []; $t = trim((string)($m['text'] ?? ''));
+    if (!in_array($chat['type'] ?? '', ['group', 'supergroup'], true) || !preg_match('#^/grup(@\w+)?$#i', $t)) return false;
+    if ((string)($m['from']['id'] ?? '') !== (string)CF_CHAT_ID) {
+        tg('sendMessage', ['chat_id' => $chat['id'], 'text' => 'Hanya pengelola ChartFlow yang bisa mengatur ringkasan grup.']); return true;
+    }
+    [$fh, $db] = db_open(); $g = $db['grp'][(string)$chat['id']] ?? ['mk' => []]; $g['title'] = (string)($chat['title'] ?? ''); $db['grp'][(string)$chat['id']] = $g; db_save($fh, $db);
+    $v = ext_group_view($g);
+    tg('sendMessage', ['chat_id' => $chat['id'], 'parse_mode' => 'HTML', 'text' => $v[0], 'reply_markup' => ['inline_keyboard' => $v[1]]]);
+    return true;
+}
+function ext_group_view(array $g): array {
+    $b = function ($m, $n) use ($g) { return scr_btn((!empty($g['mk'][$m]) ? '✅ ' : '☐ ') . $n, "gr:$m"); };
+    return ["👥 <b>Ringkasan harian ChartFlow untuk grup ini</b>\nSetelah data harian masuk, bot mengirim kondisi pasar, daftar Di area beli, dan jumlah saham yang memenuhi syarat tiap metode (bahasa edukasi). Pilih pasar:",
+        [[$b('id', 'BEI'), $b('us', 'AS'), $b('kr', 'Kripto')], [scr_btn('✅ Selesai', 'gr:ok')]]];
+}
+/** Tombol "gr:..." di grup: hanya pengelola yang bisa mengubah. */
+function ext_group_cb(array $q): void {
+    $chat = (string)($q['message']['chat']['id'] ?? ''); $x = explode(':', (string)$q['data'])[1] ?? '';
+    if ((string)($q['from']['id'] ?? '') !== (string)CF_CHAT_ID) { tg('answerCallbackQuery', ['callback_query_id' => $q['id'], 'text' => 'Hanya pengelola yang bisa mengubah.']); return; }
+    [$fh, $db] = db_open(); $g = $db['grp'][$chat] ?? ['mk' => []];
+    if (in_array($x, ['id', 'us', 'kr'], true)) { if (empty($g['mk'][$x])) $g['mk'][$x] = 1; else unset($g['mk'][$x]); }
+    $db['grp'][$chat] = $g; if (!$g['mk'] && $x === 'ok') unset($db['grp'][$chat]); db_save($fh, $db);
+    tg_later('answerCallbackQuery', ['callback_query_id' => $q['id']]);
+    if ($x === 'ok') { tg_reply('editMessageText', ['chat_id' => $chat, 'message_id' => $q['message']['message_id'], 'text' => $g['mk'] ? '👥 Ringkasan harian aktif: ' . implode(', ', array_map(function ($m) { return SCR_MK[$m]; }, array_keys($g['mk']))) . '. Ketik /grup untuk mengubah.' : '👥 Ringkasan grup dimatikan.']); return; }
+    $v = ext_group_view($g);
+    tg_reply('editMessageText', ['chat_id' => $chat, 'message_id' => $q['message']['message_id'], 'parse_mode' => 'HTML', 'text' => $v[0], 'reply_markup' => ['inline_keyboard' => $v[1]]]);
+}
+/** Kirim ringkasan pasar $mk ke semua grup yang memilihnya (dipanggil daily.php sekali per tanggal data). */
+function ext_group_daily(array &$db, string $mk): int {
+    $groups = array_filter($db['grp'] ?? [], function ($g) use ($mk) { return !empty($g['mk'][$mk]); });
+    if (!$groups) return 0;
+    $d = scr_data($mk); $p = scr_pas($mk); if (!$d) return 0;
+    $pf = ['mk' => $mk, 'liq' => 'L', 'syr' => false, 'nohsc' => false, 'sec' => ''];
+    $rows = scr_rows($d, $pf); $ctx = ['owner' => false, 'code' => null];
+    if ($mk === 'kr') $mkt = 'Lampu BTC ' . (!empty($d['lamp']['g50']) ? '🟢 hijau' : '🔴 merah');
+    else $mkt = ($mk === 'us' ? 'S&amp;P 500' : 'IHSG') . ' ' . (!empty($d['market']['ok']) ? 'naik ✅' : 'tertekan ⚠️');
+    $t = '📊 <b>Ringkasan ChartFlow</b> · ' . SCR_MK[$mk] . ' · ' . scr_date($d['priceDate'] ?? null) . "\n" . $mkt;
+    $now = $p['now'] ?? [];
+    $t .= "\n\n🟢 <b>Di area beli</b>: " . count($now) . ' ' . scr_unit($mk);
+    foreach (array_slice($now, 0, 8) as $x) $t .= "\n• <b>" . h((string)$x['t']) . '</b> ' . scr_px($x['p'] ?? null, $mk) . (isset($x['s']) ? ' · batas rugi ' . scr_px($x['s'], $mk) : '') . (!empty($x['m']) ? ' (' . h(implode(', ', array_slice($x['m'], 0, 2))) . ')' : '');
+    $c = []; foreach (scr_methods($mk) as $mid) { $n = count(scr_hits($rows, $mid)); if ($n) $c[] = SCR_NAME[$mid] . ' ' . $n; }
+    if ($c) $t .= "\n\n📋 Memenuhi syarat beli (likuid): " . h(implode(' · ', $c));
+    $t .= "\n\n<i>Informasi edukasi dari aturan metode, bukan ajakan membeli atau menjual." . ($mk === 'kr' ? ' Kripto berisiko sangat tinggi.' : '') . '</i>';
+    $n = 0;
+    foreach ($groups as $gid => $g) {
+        $r = tg('sendMessage', ['chat_id' => $gid, 'parse_mode' => 'HTML', 'disable_web_page_preview' => true, 'text' => $t,
+            'reply_markup' => ['inline_keyboard' => [[['text' => '📊 Buka ChartFlow', 'url' => SCR_SITE . '/']]]]]);
+        if (!empty($r['ok'])) $n++; elseif (in_array($r['error_code'] ?? 0, [400, 403], true)) unset($db['grp'][$gid]);   // bot dikeluarkan dari grup
+    }
+    return $n;
+}
