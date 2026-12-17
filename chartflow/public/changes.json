@@ -1,5 +1,10 @@
 [
  {
+  "d": "2026-12-17",
+  "t": "⚠️ Label HSC untuk saham BEI",
+  "x": "Saham yang masuk daftar Kepemilikan Saham Terkonsentrasi Tinggi (HSC) BEI kini diberi label ⚠️ HSC di daftar saham, sinyal, dan pesan Telegram; saham ini dikeluarkan dari perhitungan IHSG tapi tetap tampil, dan bisa disembunyikan dengan sakelar Tanpa HSC."
+ },
+ {
   "d": "2026-12-16",
   "t": "⏸️ Saham yang ditunda kini terlihat",
   "x": "Saat pasar lesu, saham BEI dan AS yang sebenarnya sudah di area beli kini ditampilkan di bawah daftar Di area beli dengan tanda Ditunda: pasar lesu; aturannya tetap sama, jadi saham itu belum dihitung dan belum dikirim sebagai notifikasi sampai pasar membaik."

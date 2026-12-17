@@ -61,6 +61,14 @@ def ribu(n) -> str:
     return f"{int(n):,}".replace(",", ".")
 
 
+HS_NOTE = "<i>⚠️HSC = kepemilikan terkonsentrasi tinggi, dikeluarkan dari IHSG; harga bisa bergerak tidak wajar.</i>"
+
+
+def hs(o) -> str:
+    """Penanda saham HSC (kepemilikan terkonsentrasi tinggi, di luar IHSG). Sinyal tetap dikirim."""
+    return " ⚠️HSC" if o.get("hsc") else ""
+
+
 def b(t) -> str:
     return f"<b>{html.escape(str(t))}</b>"
 
@@ -339,10 +347,12 @@ def morning(d: dict) -> str | None:
     if buys:
         L += ["", b(f"Beli ({min(len(buys), TOP)} teratas)")]
         for o, mid, st, _ in buys[:TOP]:
-            L.append(f"{b(o['ticker'])} {usd(st.get('bp'))} · {plan_text(mid, st)}")
+            L.append(f"{b(o['ticker'])}{hs(o)} {usd(st.get('bp'))} · {plan_text(mid, st)}")
             L.append(f"<i>{e(NAMES[mid])}: {e(st.get('rs'))}</i>")
         if len(buys) > TOP:
             L.append(f"…dan {len(buys) - TOP} lainnya di website")
+        if any(o.get("hsc") for o, *_ in buys[:TOP]):
+            L.append(HS_NOTE)
     if sells:
         L += ["", b(f"Jual ({min(len(sells), TOP)} teratas)")]
         for o, mid, st, _ in sells[:TOP]:
@@ -391,9 +401,11 @@ def reminder(d: dict, now: datetime | None = None) -> str | None:
     L = [f"⏰ 🇮🇩 {b('BEI buka 09.00 WIB')} (pra-pembukaan 08.45)",
          f"Order dari sinyal {hari(pd_)} (harga beli = harga penutupan, 1 lot = 100 lembar):", ""]
     for o, mid, st, _ in buys[:8]:
-        L.append(f"{b(o['ticker'])} beli sekitar {usd(st.get('bp'))} · {plan_text(mid, st)} ({NAMES[mid]})")
+        L.append(f"{b(o['ticker'])}{hs(o)} beli sekitar {usd(st.get('bp'))} · {plan_text(mid, st)} ({NAMES[mid]})")
     if len(buys) > 8:
         L.append(f"…dan {len(buys) - 8} lainnya di website")
+    if any(o.get("hsc") for o, *_ in buys[:8]):
+        L.append(HS_NOTE)
     L += ["", "Pasang stop loss dan target sebagai order otomatis bila aplikasi broker Anda mendukung."]
     return "\n".join(L)
 

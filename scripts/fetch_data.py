@@ -5,6 +5,7 @@ Sumber (semua gratis):
   - Daftar saham, harga, volume, rasio, laporan keuangan, riwayat dividen: Yahoo Finance (yfinance)
   - Label syariah: Daftar Efek Syariah OJK (file Excel terbaru)
   - Deteksi IPO baru: e-IPO (best effort), plus data/tambahan.txt untuk kode yang ingin dipantau
+  - Label HSC (kepemilikan terkonsentrasi tinggi, di luar IHSG): data/hsc.txt, diperbarui manual dari pengumuman BEI
 
 Hasil: data/stocks.json, data/signals.json, data/fund_cache.json, data/syariah.json
 """
@@ -34,6 +35,7 @@ SIG_FILE = DATA / "signals.json"
 CACHE_FILE = DATA / "fund_cache.json"
 SYARIAH_FILE = DATA / "syariah.json"
 EXTRA_FILE = DATA / "tambahan.txt"
+HSC_FILE = DATA / "hsc.txt"
 INDEX = "^JKSE"
 ETF_CANDIDATES = ["XIIT", "XPLQ", "XBLQ", "XISI", "XIJI", "XISC", "XIIC", "XIHD", "XKIV", "XISR", "XPES", "XSBC", "XMTS", "XPFT", "XIPI"]
 LIQ_HI, LIQ_LO = 5.0, 1.0  # miliar rupiah per hari: likuid / kurang likuid
@@ -136,6 +138,26 @@ def extra_codes() -> set[str]:
     if not EXTRA_FILE.exists():
         return set()
     return {x.strip().upper() for x in re.split(r"[\s,;]+", EXTRA_FILE.read_text()) if CODE.match(x.strip().upper())}
+
+
+# ---------------------------------------------------------------- HSC (BEI)
+def hsc() -> dict:
+    """Daftar Kepemilikan Saham Terkonsentrasi Tinggi dari data/hsc.txt.
+    Saham ini dikeluarkan dari IHSG tapi tetap diperdagangkan, jadi hanya diberi label (tidak dibuang)."""
+    if not HSC_FILE.exists():
+        WARN.append("data/hsc.txt tidak ada; label HSC tidak ditampilkan.")
+        return {}
+    meta, codes = {}, set()
+    for ln in HSC_FILE.read_text().splitlines():
+        ln = ln.split("#", 1)[0].strip()
+        m = re.match(r"^(pengumuman|tanggal)\s*:\s*(.+)$", ln, re.I)
+        if m:
+            meta[m.group(1).lower()] = m.group(2).strip()
+            continue
+        codes |= {x.upper() for x in re.split(r"[\s,;]+", ln) if CODE.match(x.upper())}
+    res = {"codes": sorted(codes), "ann": meta.get("pengumuman"), "date": meta.get("tanggal")}
+    log(f"Daftar HSC: {len(codes)} saham ({res['ann'] or 'tanpa nomor pengumuman'}, {res['date'] or '?'})")
+    return res
 
 
 # ---------------------------------------------------------------- syariah (OJK)
@@ -600,6 +622,8 @@ def main():
 
     syr = syariah()
     syr_codes = set(syr.get("codes") or [])
+    hs = hsc()
+    hs_codes = set(hs.get("codes") or [])
 
     cache = json.loads(CACHE_FILE.read_text()) if CACHE_FILE.exists() else {}
     log(f"Mengambil fundamental {len(codes)} saham ...")
@@ -640,6 +664,8 @@ def main():
         o["adv"] = round(a, 3) if a is not None and math.isfinite(a) else None
         o["liq"] = "L" if (a or 0) >= LIQ_HI else "K" if (a or 0) >= LIQ_LO else "T"
         o["syariah"] = (c in syr_codes) if syr_codes else None
+        if c in hs_codes:
+            o["hsc"] = True
         o["days"] = int(close[c].notna().sum())
         if c in extra and c not in names:
             o["ipo"] = True
@@ -689,6 +715,7 @@ def main():
         "ksNew": ks_new,
         "count": len(rows), "liqCount": {k: sum(1 for r in rows if r["liq"] == k) for k in "LKT"},
         "syariahSource": syr.get("kep"), "missingFundamentals": missing,
+        "hscSource": hs.get("ann"), "hscDate": hs.get("date"), "hscCount": len(hs_codes),
         "thresholds": {"liqHi": LIQ_HI, "liqLo": LIQ_LO, "divMin": strategies.DIV_MIN, "fees": [strategies.FEE_BUY, strategies.FEE_SELL]},
         **res,
         "dq": dq,
@@ -770,6 +797,14 @@ def intraday():
         if r.get("dv") and r.get("price"):
             r["dv"]["y"] = round(r["dv"]["amt"] / r["price"] * 100, 2)
         n += 1
+    hs = hsc()  # perubahan data/hsc.txt langsung ikut di update 30 menit berikutnya
+    hs_codes = set(hs.get("codes") or [])
+    for r in rows:
+        if r["ticker"] in hs_codes:
+            r["hsc"] = True
+        else:
+            r.pop("hsc", None)
+    prev.update({"hscSource": hs.get("ann"), "hscDate": hs.get("date"), "hscCount": len(hs_codes)})
     prev["stocks"] = [clean(r) for r in rows]
     prev["intraday"] = {"at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "date": last, "wib": now.strftime("%H.%M")}
     OUT_FILE.write_text(json.dumps(prev, separators=(",", ":")))

@@ -66,6 +66,15 @@ def report(today: date | None = None) -> str:
         syr = d.get("syariahSource")
         L.append(f"{'✅' if syr else '⚠️'} Daftar syariah: {syr.replace('.aspx', '') if syr else 'tidak tersedia'}")
         warn += not syr
+        hs, hd = d.get("hscSource"), d.get("hscDate")
+        try:
+            age = (datetime.now(timezone.utc).date() - datetime.fromisoformat(hd).date()).days if hd else None
+        except ValueError:
+            age = None
+        ok = bool(hs) and age is not None and age <= 45
+        L.append(f"{'✅' if ok else '⚠️'} Daftar HSC: {d.get('hscCount', 0)} saham, {hs or 'tanpa nomor'} ({hd or '?'})"
+                 + ("" if ok else " · cek pengumuman HSC terbaru di idx.co.id lalu perbarui data/hsc.txt"))
+        warn += not ok
     elif d.get("hasNdx") is False:
         L.append("⚠️ Daftar Nasdaq-100 terakhir gagal diambil")
         warn += 1

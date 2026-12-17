@@ -51,7 +51,7 @@
 "IHSG di bawah rata-ratanya":"IHSG below its average","IHSG dalam tren naik":"IHSG in an uptrend","S&P 500 di bawah rata-ratanya":"S&P 500 below its average","S&P 500 dalam tren naik":"S&P 500 in an uptrend",
 "Saham dalam tren naik":"Stocks in an uptrend","Koin dalam tren naik":"Coins in an uptrend","di atas rata-rata 200 hari":"above the 200-day average","Memenuhi syarat hari ini":"Qualifying today",
 "Layak beli hari ini":"Buy-eligible today","Data diperbarui":"Data updated","Diperbarui":"Updated","harga sementara":"intraday price","Harga sementara":"Intraday price","diperbarui tiap jam":"updated hourly",
-"Harga terakhir":"Last price","Likuid":"Liquid","+ Kurang likuid":"+ Less liquid","Semua saham":"All stocks","Hanya syariah":"Sharia only","Semua sektor":"All sectors","Semua kategori":"All categories",
+"Harga terakhir":"Last price","Likuid":"Liquid","+ Kurang likuid":"+ Less liquid","Semua saham":"All stocks","Hanya syariah":"Sharia only","Tanpa HSC":"Hide HSC","Semua sektor":"All sectors","Semua kategori":"All categories",
 "Memenuhi syarat":"Qualifies","memenuhi syarat":"qualify","Layak beli":"Buy-eligible","layak beli":"buy-eligible","Di Portofolio":"In portfolio","Sinyal jual":"Sell signal","Tanpa sinyal":"No signal",
 "Gabungan semua metode":"All methods combined","Kesehatan pasar":"Market health","Memenuhi syarat per metode":"Qualifying per method","Layak beli per metode":"Buy-eligible per method",
 "Satu saham bisa lolos lebih dari satu metode":"One stock can pass more than one method","Sektor, 1 bulan":"Sectors, 1 month","Median perubahan harga per sektor":"Median price change per sector",
@@ -227,7 +227,7 @@ input[type=number],input[type=search],input[type=text]{font:inherit;font-size:14
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden;background:var(--surface)}
 .seg button{border:none;border-radius:0;padding:7px 12px}
 .seg button+button{border-left:1px solid var(--line)}
-.seg button[aria-pressed=true],#syr[aria-pressed=true]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.seg button[aria-pressed=true],#syr[aria-pressed=true],#nohsc[aria-pressed=true]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
 .filters input[type=search]{width:170px}
 
 .tabs{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:8px}
@@ -446,8 +446,9 @@ tr.row:hover td,tr.wrow:hover td{background:var(--sunk)}
 .seg{border:none!important;background:var(--sunk);border-radius:999px!important;padding:3px}
 .seg button{border:none!important;border-radius:999px!important;background:none;padding:6px 12px}
 .seg button[aria-pressed=true]{background:var(--surface)!important;color:var(--fg)!important;box-shadow:var(--shadow);font-weight:700}
-.filters select,.filters input[type=search],#syr,#pas{border-radius:999px}
+.filters select,.filters input[type=search],#syr,#nohsc,#pas{border-radius:999px}
 #syr[aria-pressed=true]{background:var(--good-soft);border-color:var(--good);color:var(--good)}
+#nohsc[aria-pressed=true]{background:var(--bad-soft);border-color:var(--bad);color:var(--bad)}
 #pas{font-weight:600}#pas[aria-pressed=true]{background:var(--good-soft);border-color:var(--good);color:var(--good);box-shadow:inset 0 0 0 1px var(--good)}
 .pas-c{background:var(--surface);border-radius:var(--r);box-shadow:var(--shadow);border-left:4px solid var(--good);padding:12px 14px;margin:0 0 10px;cursor:pointer;display:block}
 .pas-c.held{border-left-color:var(--warn);opacity:.78}.pas-tag{display:inline-block;font-size:12px;font-weight:600;padding:1px 8px;border-radius:99px;background:var(--warn-soft);margin-bottom:4px}
@@ -560,7 +561,7 @@ body{letter-spacing:-.003em}
 .tab[aria-selected=true] .c,.tab[aria-selected=true] .c b{color:var(--ink-fg)!important}
 .seg{background:var(--surface);box-shadow:var(--shadow)}
 .seg button[aria-pressed=true]{background:var(--ink)!important;color:var(--ink-fg)!important;box-shadow:none}
-.filters select,.filters input[type=search],#syr,#pas{border:none;background:var(--surface);box-shadow:var(--shadow)}
+.filters select,.filters input[type=search],#syr,#nohsc,#pas{border:none;background:var(--surface);box-shadow:var(--shadow)}
 #install{background:var(--ink);border-color:var(--ink);color:var(--ink-fg)}
 .mainnav button[aria-current=true]{background:var(--ink);color:var(--ink-fg)}
 .drawer{background:var(--bg)}
@@ -868,6 +869,7 @@ body{transition:padding-right .55s cubic-bezier(.2,.8,.2,1)}
       <button type="button" data-ix="ALL" aria-pressed="false">Semua saham</button>
     </div>
     <button type="button" id="syr" aria-pressed="false">Hanya syariah</button>
+    <button type="button" id="nohsc" aria-pressed="false" hidden title="Sembunyikan saham HSC (kepemilikan terkonsentrasi tinggi, di luar IHSG)">Tanpa HSC</button>
     <button type="button" id="pas" aria-pressed="false">🟢 Waktunya pas</button>
     <select id="sector" aria-label="Sektor"><option value="">Semua sektor</option></select>
     <input type="search" id="q" placeholder="Cari ticker atau nama" aria-label="Cari ticker atau nama">
@@ -881,7 +883,7 @@ body{transition:padding-right .55s cubic-bezier(.2,.8,.2,1)}
   </section>
 
   <footer>
-    <p>Daftar saham, harga, laporan keuangan, dan riwayat dividen dari Yahoo Finance; label syariah dari Daftar Efek Syariah OJK. Data diperbarui otomatis Senin–Jumat sekitar pukul 17.45 WIB, setelah BEI tutup. Semua sinyal memakai harga penutupan harian, dan harga patokan dibulatkan ke fraksi harga BEI (1 lot = 100 lembar).</p>
+    <p>Daftar saham, harga, laporan keuangan, dan riwayat dividen dari Yahoo Finance; label syariah dari Daftar Efek Syariah OJK; label ⚠️ HSC dari pengumuman Kepemilikan Saham Terkonsentrasi Tinggi BEI (saham ini dikeluarkan dari perhitungan IHSG tapi tetap bisa diperdagangkan, dan sinyalnya tetap ditampilkan). Data diperbarui otomatis Senin–Jumat sekitar pukul 17.45 WIB, setelah BEI tutup. Semua sinyal memakai harga penutupan harian, dan harga patokan dibulatkan ke fraksi harga BEI (1 lot = 100 lembar).</p>
     <p>Likuid = rata-rata nilai transaksi ≥ Rp5 miliar per hari (3 bulan); kurang likuid Rp1–5 miliar; tidak likuid di bawah Rp1 miliar. Sinyal saham tidak likuid kurang bisa diandalkan: harga mudah digerakkan dan bisa terkena ARA/ARB. Stop loss bisa tidak tereksekusi saat saham terkunci ARB.</p>
     <p>Sinyal di sini adalah hitungan mekanis dari aturan tiap metode, bukan saran investasi. Uji mundur memakai data masa lalu, sudah termasuk perkiraan biaya transaksi (beli 0,15%, jual 0,25%), dan tidak menjamin hasil berikutnya.</p>
   </footer>
@@ -971,6 +973,7 @@ if(!TABS.some(t=>t.id===tab)) tab=store.get("si.tab")||"summary";
 if(!TABS.some(t=>t.id===tab)) tab="summary";
 let ixFilter=store.get("si.liq")||"L";
 let syrOnly=store.get("si.syr")==="1";
+let noHsc=store.get("si.nohsc")==="1";
 let pasOnly=/^#pas$/.test(location.hash||""); // tampilan "Waktunya pas": saham berlampu hijau di kartu Saran
 let openTicker=null;
 
@@ -991,7 +994,7 @@ function fmtCol(k,v,isPct){
   return nf(v, Math.abs(v)>=100?0:2);
 }
 const LIQ={L:"",K:"kurang likuid",T:"tidak likuid"};
-const ixBadges = o => (o.syariah?`<span class="ix" title="Daftar Efek Syariah OJK">syariah</span>`:"")+(o.liq&&o.liq!=="L"?`<span class="ix" style="background:var(--warn-soft);color:var(--warn)">${LIQ[o.liq]}</span>`:"")+(o.ipo||((o.days||999)<200)?`<span class="ix" style="background:var(--sunk);color:var(--muted)">baru</span>`:"");
+const ixBadges = o => (o.hsc?`<span class="ix" style="background:var(--bad-soft);color:var(--bad)" title="Kepemilikan saham terkonsentrasi tinggi (HSC): dikeluarkan dari perhitungan IHSG, tetap bisa diperdagangkan. Harga bisa bergerak tidak wajar.">⚠️ HSC</span>`:"")+(o.syariah?`<span class="ix" title="Daftar Efek Syariah OJK">syariah</span>`:"")+(o.liq&&o.liq!=="L"?`<span class="ix" style="background:var(--warn-soft);color:var(--warn)">${LIQ[o.liq]}</span>`:"")+(o.ipo||((o.days||999)<200)?`<span class="ix" style="background:var(--sunk);color:var(--muted)">baru</span>`:"");
 const stockCell = o => `<td>${starBtn(o.ticker)}<span class="tk">${esc(o.ticker)}</span>${ixBadges(o)}${flowBadges(o)}${o.dq?` <span class="st hold" title="Data janggal: ${esc(o.dq)}. Sinyal yang terkait tidak dihitung.">⚠ data</span>`:""}<span class="nm">${esc(o.company||"")}${o.sector?" · "+esc(o.sector):""}</span></td>`;
 const isEval = (mid,s) => mid==="qvalue" && s==="sell";
 const stName = (mid,u) => isEval(mid,u.s)?"Evaluasi":u.s==="sell"&&!u.own?"Hindari":ST[u.s];
@@ -1015,7 +1018,7 @@ function levels(mid, st){
 // ---------- filters ----------
 function filtered(){
   const q=$("q").value.trim().toLowerCase(), sec=$("sector").value;
-  return rows.filter(o=>(ixFilter==="ALL"||(ixFilter==="L"?o.liq==="L":o.liq!=="T")) && (!syrOnly||o.syariah) && (!sec||o.sector===sec) &&
+  return rows.filter(o=>(ixFilter==="ALL"||(ixFilter==="L"?o.liq==="L":o.liq!=="T")) && (!syrOnly||o.syariah) && (!noHsc||!o.hsc) && (!sec||o.sector===sec) &&
     (!q||(o.ticker+" "+(o.company||"")).toLowerCase().includes(q)));
 }
 const mget = (o,mid) => (o.m||{})[mid] || {s:"na",c:[],k:0,n:0};
@@ -1079,7 +1082,8 @@ function renderStatus(){
     <span class="num">${rows.length} saham · ${(DATA.liqCount||{}).L||0} likuid</span>
     <span>IHSG: <b class="${mk.ok?"ok":mk.ok===false?"no":""}">${mk.ok?"naik":mk.ok===false?"tertekan":"–"}</b></span>
     ${DATA.started?`<span class="note">Sinyal investor dicatat sejak ${tgl(DATA.started,1)}</span>`:""}
-    ${DATA.syariahSource?`<span class="note">Syariah: ${esc(DATA.syariahSource.replace(/\.aspx$/,"").replace(/-/g," "))}</span>`:""}`;
+    ${DATA.syariahSource?`<span class="note">Syariah: ${esc(DATA.syariahSource.replace(/\.aspx$/,"").replace(/-/g," "))}</span>`:""}
+    ${DATA.hscSource?`<span class="note" title="Saham berlabel ⚠️ HSC dikeluarkan dari perhitungan IHSG tapi tetap bisa diperdagangkan">HSC: ${nf(DATA.hscCount||0,0)} saham · ${esc(DATA.hscSource)}${DATA.hscDate?" ("+tgl(DATA.hscDate,1)+")":""}</span>`:""}`;
 }
 function tabCount(t,list){
   let c="";
@@ -2252,7 +2256,7 @@ function renderPas(box){
   let empty="";
   if(!now.length){
     if(r.k==="tertekan") empty=`<p>⏸️ <b>Pasar sedang lesu, jadi semua pembelian baru ditunda.</b> ${d.held.length?`${d.held.length} saham sebenarnya sudah di area beli. Saham itu ditampilkan di bawah sebagai keterangan, tetapi belum dihitung ${T("waktunya pas","di area beli")} sampai pasar membaik`:"Daftar ini terisi lagi begitu pasar membaik"} (separuh saham kembali naik${r.b!=null?`, sekarang ${nf(r.b,0)}%`:""}).</p>`;
-    else empty=`<p>Belum ada saham yang ${T("waktunya pas","berada di area beli")} hari ini${(typeof syrOnly!=="undefined"&&syrOnly)||$("sector").value||$("q").value.trim()||ixFilter!=="ALL"?" dengan saringan yang dipilih. Coba longgarkan saringannya":""}.${d.near.length?" Lihat yang hampir pas di bawah.":""}</p>`;
+    else empty=`<p>Belum ada saham yang ${T("waktunya pas","berada di area beli")} hari ini${(typeof syrOnly!=="undefined"&&syrOnly)||(typeof noHsc!=="undefined"&&noHsc)||$("sector").value||$("q").value.trim()||ixFilter!=="ALL"?" dengan saringan yang dipilih. Coba longgarkan saringannya":""}.${d.near.length?" Lihat yang hampir pas di bawah.":""}</p>`;
   }
   const mk=SAFE?"":`<div class="mcard" style="padding:9px 12px;margin-bottom:10px;font-size:13.5px;background:${r.k==="naik"?"var(--good-soft)":r.k==="campuran"?"var(--warn-soft)":"var(--bad-soft)"}">${SV[r.k==="naik"?"g":r.k==="campuran"?"y":"r"]} Pasar ${r.k==="naik"?"sedang sehat":r.k==="campuran"?"campuran: beli bertahap saja":"sedang lesu"}${r.b!=null?` · ${nf(r.b,0)}% saham sedang naik`:""}.</div>`;
   box.innerHTML=`<div class="rhead"><div class="l"><h2>🟢 ${T("Waktunya pas","Di area beli")}: ${now.length} saham</h2>
@@ -3410,6 +3414,8 @@ document.querySelectorAll(".seg button").forEach(b=>{
 
 $("syr").setAttribute("aria-pressed",String(syrOnly));
 $("syr").addEventListener("click",()=>{ syrOnly=!syrOnly; store.set("si.syr",syrOnly?"1":"0"); $("syr").setAttribute("aria-pressed",String(syrOnly)); renderTabs(); renderResults(); });
+$("nohsc").setAttribute("aria-pressed",String(noHsc));
+$("nohsc").addEventListener("click",()=>{ noHsc=!noHsc; store.set("si.nohsc",noHsc?"1":"0"); $("nohsc").setAttribute("aria-pressed",String(noHsc)); renderTabs(); renderResults(); });
 $("pas").addEventListener("click",()=>{ pasOnly=!pasOnly; openTicker=null; try{history.replaceState(null,"","#"+(pasOnly?"pas":tab))}catch(e){} renderTabs(); renderResults(); if(pasOnly) setTimeout(()=>{ const tb=document.querySelector(".topbar"), off=(tb&&getComputedStyle(tb).position==="sticky"?tb.offsetHeight:0)+8, y=$("pas").getBoundingClientRect().top+scrollY-off; window.scrollTo({top:Math.max(0,y),behavior:"smooth"}); },30); });
 $("results").addEventListener("click",ev=>{ const b=ev.target.closest("[data-pas-srt]"); if(!b) return; ev.stopPropagation(); store.set(WP+"pas.srt",b.dataset.pasSrt); renderResults(); },true);
 $("results").addEventListener("keydown",ev=>{ if(ev.key!=="Enter"&&ev.key!==" ") return; const c=ev.target.closest(".pas-c"); if(!c||ev.target.closest("button")) return; ev.preventDefault(); openTicker=c.dataset.t; renderResults(); });
@@ -3495,7 +3501,7 @@ function autoApply(d){
               had.det?fetch("data/detail.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null):null];
   Promise.all(jobs).then(([c,dt])=>{
     if(autoBlocked()){ setTimeout(()=>autoApply(d),3000); return; }
-    DATA=d; rows=(d.stocks||[]).filter(s=>s&&s.ticker);
+    DATA=d; rows=(d.stocks||[]).filter(s=>s&&s.ticker); { const hb=document.getElementById("nohsc"); if(hb) hb.hidden=!rows.some(o=>o.hsc); }
     if(dt){ DET=dt; DET_P=Promise.resolve(); mergeDet(); } else { DET=null; DET_P=null; }
     if(c){ CYC=c; CYC_ERR=false; }
     SER=null; SER_P=null; RSI14=null; OWN_C=null; PLAN_MEMO=null;
@@ -3650,7 +3656,7 @@ window.addEventListener("online",()=>autoCheck(true));
   const n2=v=>typeof v==="number"&&isFinite(v)?nf(v,Math.abs(v)>=100?0:2):null;
   function stockCtx(t){ const o=rows.find(x=>x.ticker===t); if(!o) return "";
     const f=[["harga",usd(o.price)],["hari ini %",n2(o.chg1d)],["1 bulan %",n2(o.perf1m)],["3 bulan %",n2(o.perf3m)],["1 tahun %",n2(o.perf1y)],["jarak dari MA50 %",n2(o.sma50)],["jarak dari MA200 %",n2(o.sma200)],
-      ["RSI14",n2(o.rsi14)],["P/E",n2(o.pe)],["P/B",n2(o.pb)],["ROE %",n2(o.roe)],["yield dividen %",n2(o.div)],["laba tumbuh %/th",n2(o.epsG)],["pendapatan tumbuh %",n2(o.salesG)],["utang/ekuitas",n2(o.de)],["margin kotor %",n2(o.gm)],["margin operasi %",n2(o.om)],["ROIC %",n2(o.roic)],["P/FCF",n2(o.pfcf)],["payout %",n2(o.payout)],["current ratio",n2(o.cr)],["dividen tanpa putus (th)",n2(o.divYears)],["beta",n2(o.beta)],["puncak 52 minggu",o.hi52!=null?usd(o.hi52):null],["kapitalisasi",o.mcap!=null?(IS_ID&&!CR?nf(o.mcap/1e12,1)+" triliun":nf(o.mcap/1e9,1)+" miliar"):null],["volume vs biasa",o.volR!=null?nf(o.volR,1)+"×":null],["nilai transaksi hari ini",o.val1d!=null?usd(o.val1d):null],["likuiditas",o.liq?({L:"likuid",K:"kurang likuid",T:"tidak likuid"}[o.liq]||o.liq):null],["syariah",o.syariah?"ya":null]]
+      ["RSI14",n2(o.rsi14)],["P/E",n2(o.pe)],["P/B",n2(o.pb)],["ROE %",n2(o.roe)],["yield dividen %",n2(o.div)],["laba tumbuh %/th",n2(o.epsG)],["pendapatan tumbuh %",n2(o.salesG)],["utang/ekuitas",n2(o.de)],["margin kotor %",n2(o.gm)],["margin operasi %",n2(o.om)],["ROIC %",n2(o.roic)],["P/FCF",n2(o.pfcf)],["payout %",n2(o.payout)],["current ratio",n2(o.cr)],["dividen tanpa putus (th)",n2(o.divYears)],["beta",n2(o.beta)],["puncak 52 minggu",o.hi52!=null?usd(o.hi52):null],["kapitalisasi",o.mcap!=null?(IS_ID&&!CR?nf(o.mcap/1e12,1)+" triliun":nf(o.mcap/1e9,1)+" miliar"):null],["volume vs biasa",o.volR!=null?nf(o.volR,1)+"×":null],["nilai transaksi hari ini",o.val1d!=null?usd(o.val1d):null],["likuiditas",o.liq?({L:"likuid",K:"kurang likuid",T:"tidak likuid"}[o.liq]||o.liq):null],["syariah",o.syariah?"ya":null],["HSC (di luar IHSG)",o.hsc?"ya: kepemilikan terkonsentrasi tinggi, tetap bisa diperdagangkan":null]]
       .filter(x=>x[1]!=null).map(x=>x[0]+" "+x[1]).join("; ");
     let s=`\n[${t}] ${o.company||""}${o.sector?" · "+o.sector:""}\n${f}`;
     if(typeof M!=="undefined") M.forEach(m=>{ try{ const st=uv(o,m.id); const lv=typeof levels==="function"?levels(m.id,st):""; s+=`\n- ${m.name}: ${(isEval(m.id,st.s)?"Evaluasi":ST[st.s]||st.s)}${st.fresh&&st.s==="buy"?" (baru)":""}${lv?" · "+String(lv).replace(/<[^>]+>/g,""):""}${st.why?" · "+String(st.why).replace(/<[^>]+>/g,""):""}`; }catch(e){} });
@@ -3864,7 +3870,7 @@ window.addEventListener("online",()=>autoCheck(true));
 renderAll();
 fetch("data/longtest.json",{cache:"no-cache"}).then(r=>r.ok?r.json():null).then(j=>{ if(j){ LT=j; if(DATA) renderAll(); } }).catch(()=>{});
 fetch("data/stocks.json",{cache:"no-cache"}).then(r=>{ if(!r.ok) throw new Error(r.status); return r.json() }).then(d=>{
-  DATA=d; rows=(d.stocks||[]).filter(s=>s&&s.ticker);
+  DATA=d; rows=(d.stocks||[]).filter(s=>s&&s.ticker); { const hb=document.getElementById("nohsc"); if(hb) hb.hidden=!rows.some(o=>o.hsc); }
   const secs=[...new Set(rows.map(r=>r.sector).filter(Boolean))].sort();
   $("sector").insertAdjacentHTML("beforeend",secs.map(s=>`<option>${esc(s)}</option>`).join(""));
   renderAll();
