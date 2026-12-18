@@ -17,7 +17,7 @@ foreach (['id' => 'IHSG', 'us' => 'S&P 500'] as $mk => $nm) { $d = scr_data($mk)
 $k = scr_data('kr'); if ($k) { $g = !empty($k['lamp']['g50']); $st[] = 'BTC ' . ($g ? '🟢' : '🔴'); $W['pasar'][] = ['n' => 'BTC', 's' => $g ? 'Naik' : 'Turun', 'c' => $g ? 'good' : 'bad']; }
 if ($st) $L[] = implode(' · ', $st);
 $pa = [];
-foreach (['id' => 'BEI', 'us' => 'AS', 'kr' => 'Kripto'] as $mk => $nm) { $p = scr_pas($mk); if ($p) { $pa[] = $nm . ' ' . count($p['now']); $W['pas'][] = ['n' => $nm, 'v' => count($p['now']), 'mk' => ['id' => 'id', 'us' => 'us', 'kr' => 'kripto'][$mk]]; } }
+foreach (['id' => 'BEI', 'us' => 'AS', 'kr' => 'Kripto'] as $mk => $nm) { $p = scr_pas_live($mk); if ($p) { $pa[] = $nm . ' ' . count($p['now']); $W['pas'][] = ['n' => $nm, 'v' => count($p['now']), 'mk' => ['id' => 'id', 'us' => 'us', 'kr' => 'kripto'][$mk]]; } }
 if ($pa) $L[] = '🟢 Di area beli: ' . implode(' · ', $pa);
 
 $ctx = ['code' => $u['code']]; $rows = [];

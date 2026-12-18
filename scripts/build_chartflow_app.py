@@ -207,7 +207,7 @@ ALARM_JS = r"""<dialog id="cfAl"><div class="b">
     <p class="note" id="alMsg" style="margin:6px 0 0"></p></div>
   <div><b style="font-size:14px">Alarm aktif</b> <span class="note" id="alCnt"></span><div id="alList"></div></div>
   <div id="alFired"></div>
-  <p class="note" style="margin:0">Dicek setiap kali data diperbarui (BEI tiap 30 menit saat bursa buka, AS tiap jam) memakai harga tertinggi/terendah hari itu. Bukan real-time. Alarm mati sendiri setelah terkirim.</p>
+  <p class="note" style="margin:0">Dicek setiap kali data diperbarui (BEI dan AS tiap 30 menit saat bursa buka) memakai harga tertinggi/terendah hari itu. Bukan real-time. Alarm mati sendiri setelah terkirim.</p>
 </div></dialog>
 <script>
 (function(){
@@ -380,7 +380,7 @@ s = s[:i] + BODY_JS + APK_JS + LINK_JS + UPD_JS + LOCK_JS + ("" if KR else ALARM
 (out / "index.html").write_text(s, encoding="utf-8")
 shutil.copy(ROOT / "sw.js", out / "sw.js")
 shutil.copytree(ROOT / "icons", out / "icons")
-for f in ("stocks.json", "detail.json", "cycles.json", "series.json", "plan_track.json", "ver.json", "trend_stats.json", "trend_track.json", "trend_path.json", "longtest.json", "pbt.json", "pas.json", "signals.json"):
+for f in ("stocks.json", "detail.json", "cycles.json", "series.json", "plan_track.json", "ver.json", "trend_stats.json", "trend_track.json", "trend_path.json", "longtest.json", "pbt.json", "pas.json", "pas_live.json", "signals.json"):
     if (SRC / "data" / f).exists():
         shutil.copy(SRC / "data" / f, out / "data" / f)
 if (SRC / "data" / "ohlc").is_dir():

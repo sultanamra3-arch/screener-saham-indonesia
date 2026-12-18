@@ -7,6 +7,9 @@ Pemakaian (dari akar repo):
   python scripts/pas_json.py --need index.html        exit 0 bila perlu dihitung ulang, 1 bila tidak
   python scripts/pas_json.py index.html               tulis data/pas.json
   python scripts/pas_json.py kripto/index.html        tulis kripto/data/pas.json
+  python scripts/pas_json.py --live index.html        tulis data/pas_live.json dari harga jam bursa (sementara)
+pas.json hanya dari harga penutupan (dipakai notifikasi, supaya tidak bolak-balik). pas_live.json dibaca
+widget Android dan layar bot (api/screen_bot.php scr_pas_live) supaya angkanya sama dengan aplikasi.
 Butuh: pip install playwright && python -m playwright install --with-deps chromium
 """
 import functools
@@ -21,7 +24,7 @@ ROOT = Path(__file__).resolve().parent.parent
 args = [a for a in sys.argv[1:] if not a.startswith("--")]
 page = args[0] if args else "index.html"
 data_dir = (ROOT / page).parent / "data"
-out = data_dir / "pas.json"
+out = data_dir / ("pas_live.json" if "--live" in sys.argv else "pas.json")
 kripto = "kripto" in page
 
 

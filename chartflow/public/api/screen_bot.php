@@ -97,6 +97,15 @@ function scr_pas(string $mk = 'id'): ?array {
     $p = is_file($f) ? json_decode((string)file_get_contents($f), true) : null;
     return is_array($p) && isset($p['now']) ? $p : null;
 }
+/** Daftar Di area beli terbaru untuk ditampilkan (widget, layar bot): pas_live.json dari harga jam bursa bila lebih baru
+ *  dari pas.json (penutupan), supaya sama dengan aplikasi. Notifikasi & ringkasan harian tetap memakai scr_pas(). */
+function scr_pas_live(string $mk = 'id'): ?array {
+    $p = scr_pas($mk);
+    $f = __DIR__ . '/../_appfiles/' . SCR_DIR[scr_mk($mk)] . '/data/pas_live.json';
+    $l = is_file($f) ? json_decode((string)file_get_contents($f), true) : null;
+    if (!is_array($l) || !isset($l['now']) || empty($l['at'])) return $p;
+    return (!$p || strcmp((string)$l['at'], (string)($p['at'] ?? '')) > 0) ? $l : $p;
+}
 function scr_find(string $mk, string $tk): ?array {
     foreach ((scr_data($mk) ?: ['stocks' => []])['stocks'] as $o) if (($o['ticker'] ?? '') === $tk) return $o;
     return null;
@@ -214,7 +223,7 @@ function scr_menu(array $ctx, array $pf): array {
         [scr_mk_row($mk), [scr_btn('🔄 Coba lagi', 's:menu')]]];
     $rows = scr_rows($d, $pf);
     $cnt = []; foreach (scr_methods($mk) as $mid) $cnt[$mid] = count(scr_hits($rows, $mid));
-    $pas = scr_pas($mk); $np = 0;
+    $pas = scr_pas_live($mk); $np = 0;
     if ($pas) { $ok = array_flip(array_map(function ($o) { return $o['ticker']; }, $rows)); foreach ($pas['now'] as $x) if (isset($ok[$x['t'] ?? ''])) $np++; }
     if ($mk === 'kr') {
         $L = $d['lamp'] ?? [];
@@ -303,13 +312,13 @@ function scr_rank(array $ctx, array $pf, int $pg): array {
 }
 
 function scr_pas_view(array $ctx, array $pf): array {
-    $mk = $pf['mk']; $d = scr_data($mk); $p = scr_pas($mk);
+    $mk = $pf['mk']; $d = scr_data($mk); $p = scr_pas_live($mk);
     if (!$d || !$p) return ['Daftar Di area beli ' . SCR_MK[$mk] . ' belum tersedia.', [[scr_btn('◀️ Menu', 's:menu')]]];
     $by = []; foreach (scr_rows($d, $pf) as $o) $by[$o['ticker']] = $o;
     $list = array_values(array_filter($p['now'], function ($x) use ($by) { return isset($by[$x['t'] ?? '']); }));
     $u = scr_unit($mk);
     $why = $mk === 'kr' ? 'Memenuhi syarat Momentum 90 hari saat Lampu BTC hijau' : 'Lolos penilaian metode, harga dekat zona support, untung:rugi cukup, dan pasar tidak lesu';
-    $t = '🟢 <b>Di area beli</b> · ' . SCR_MK[$mk] . ': ' . count($list) . " $u\n<i>$why. Data " . h(scr_date($p['date'] ?? null)) . "</i>\n";
+    $t = '🟢 <b>Di area beli</b> · ' . SCR_MK[$mk] . ': ' . count($list) . " $u\n<i>$why. Data " . h(scr_date($p['date'] ?? null)) . (!empty($p['intraday']) ? ' + harga jam bursa (sementara)' : '') . "</i>\n";
     if (!$list) $t .= "\nBelum ada $u di area beli" . (($p['regime'] ?? '') === 'tertekan' ? ' (pasar sedang lesu, sinyal ditunda)' : ($mk === 'kr' && empty(($p['lamp'] ?? [])['g50']) ? ' (Lampu BTC merah)' : '')) . '.';
     $hsc = false; $tks = [];
     foreach (array_slice($list, 0, 12) as $i => $x) {
