@@ -1,5 +1,10 @@
 [
  {
+  "d": "2026-12-18",
+  "t": "⏱️ Update harga lebih rutin",
+  "x": "Harga BEI dan saham AS kini diperbarui tiap 30 menit selama bursa buka dan kripto tiap jam, dengan pemicu baru yang tidak lagi bergantung pada jadwal GitHub yang sering terlewat."
+ },
+ {
   "d": "2026-12-17",
   "t": "🧩 Widget Android baru + portofolio (APK 2.8)",
   "x": "Widget layar utama kini berkotak: kondisi IHSG, S&P 500, dan BTC berwarna, Di area beli per pasar, portofolio dengan keterangan status menurut aturan metode (bukan ajakan membeli atau menjual), watchlist, tombol ↻, dan versi gelap."

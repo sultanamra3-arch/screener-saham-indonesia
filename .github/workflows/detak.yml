@@ -1,0 +1,44 @@
+name: Detak update harga BEI
+
+# GitHub membuang sebagian besar jadwal cron (update tiap 30 menit nyatanya jalan 1-7 kali sehari).
+# Detak ini cukup terpicu sekali: job tetap hidup ~5 jam 45 menit dan memicu "Update data saham Indonesia" di setiap slot
+# lewat workflow_dispatch (tidak dibuang GitHub), memakai gerbang yang sama (lihat scripts/detak.py).
+# Beberapa jadwal di bawah adalah cadangan: yang datang saat detak masih jalan menunggu di grup
+# concurrency lalu melanjutkan begitu detak sebelumnya selesai; yang tidak punya slot lagi langsung berhenti.
+on:
+  schedule:
+    - cron: "47 1 * * 1-5"  # 08.47 WIB
+    - cron: "17 2 * * 1-5"
+    - cron: "47 3 * * 1-5"
+    - cron: "17 5 * * 1-5"
+    - cron: "47 6 * * 1-5"
+    - cron: "17 8 * * 1-5"
+    - cron: "47 9 * * 1-5"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: detak-id
+  cancel-in-progress: false
+
+jobs:
+  detak:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Pasang paket gerbang
+        run: pip install -q requests
+
+      - name: Detak (tiap 30 menit jam bursa BEI + penutupan)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python scripts/detak.py id
