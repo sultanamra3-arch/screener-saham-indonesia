@@ -99,9 +99,11 @@ def gate(script):
 
 
 def dispatch(cfg, kind):
-    cmd = ["gh", "workflow", "run", cfg["workflow"], "--ref", "main"]
+    repo = os.environ.get("GITHUB_REPOSITORY", "")
+    cmd = ["gh", "api", "-X", "POST", f"repos/{repo}/actions/workflows/{cfg['workflow']}/dispatches",
+           "-f", "ref=main"]
     if kind == "intraday" and cfg["intraday_input"]:
-        cmd += ["-f", f"{cfg['intraday_input']}=true"]
+        cmd += ["-f", f"inputs[{cfg['intraday_input']}]=true"]
     for i in range(3):
         if subprocess.run(cmd, cwd=ROOT).returncode == 0:
             return True
