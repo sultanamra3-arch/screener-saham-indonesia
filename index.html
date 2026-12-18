@@ -3559,7 +3559,7 @@ window.addEventListener("online",()=>autoCheck(true));
     else { const r=regime(); k1=`<div><small>Kondisi ${IDX}</small><b class="${r.k==="naik"?"ok":r.k==="tertekan"?"no":""}">${r.k==="naik"?"Naik":r.k==="tertekan"?"Tertekan":"Campuran"}</b><small>${r.ok?`${IDX} dalam tren naik`:r.ok===false?`${IDX} di bawah rata-ratanya`:"Belum jelas"}</small></div>`; }
     const b=breadth(), list=typeof filtered==="function"?filtered():rows;
     const nb=list.filter(o=>{ try{ return summaryOf(o).by.buy.length>0; }catch(e){ return false; } }).length;
-    const d=new Date(DATA.updatedAt), it=DATA.intraday;
+    const it=DATA.intraday, d=new Date(it&&it.at&&it.at>(DATA.updatedAt||"")?it.at:DATA.updatedAt); // jam bursa: tampilkan jam harga sementara, bukan jam data penutupan
     const when=d.toLocaleString("id-ID",{timeZone:"Asia/Jakarta",weekday:"long",hour:"2-digit",minute:"2-digit"}).replace(/\./g,".");
     return `<div class="kpi">${k1}
       <div><small>${CR?"Koin":"Saham"} dalam tren naik</small><b>${b==null?"–":Math.round(b)+"%"}</b><small>di atas rata-rata 200 hari</small></div>
