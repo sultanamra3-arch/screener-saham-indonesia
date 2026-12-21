@@ -1968,6 +1968,10 @@ function regime(){
   else if(ok===false) k="tertekan"; else if(ok===true) k="naik";
   return {k,b,ok};
 }
+// syarat keluar dari "tertekan" (sama dengan regime()): ≥40% di atas MA200, atau ≥50% bila indeks sendiri sedang lemah
+function regUp(r,unit,verb){ r=r||regime(); const ix=IS_ID?"IHSG":"S&P 500";
+  if(r.b==null) return `${ix} kembali menguat`;
+  return r.ok===false?`separuh ${unit} ${verb}, karena ${ix} juga sedang lemah`:`minimal 40% ${unit} ${verb}`; }
 function badTrader(){ // metode trader yang rata-ratanya negatif: utamakan uji jangka panjang, kalau belum ada pakai 1 tahun
   const L=(LT&&LT.methods)||null, st=(DATA&&DATA.stats)||{};
   if(L) return ["canslim","momentum","swing"].filter(m=>L[m]&&L[m].n>=50&&L[m].avg<0);
@@ -2016,7 +2020,7 @@ function saranMarket(opt){
   if(SAFE){ c=r.k==="naik"?"g":r.k==="campuran"?"y":"r"; title=`Kondisi pasar: ${r.k==="naik"?"sehat":r.k==="campuran"?"campuran":"lesu"}.`;
     why=r.k==="naik"?`${fr?`${fr[0].toUpperCase()+fr.slice(1)} saham sedang naik`:"Mayoritas saham sedang naik"} dan ${idx} ikut menanjak.`:r.k==="campuran"?`${fr?`Baru ${fr} saham yang sedang naik`:"Pasar belum kompak"}${r.ok===false?`, dan ${idx} sendiri belum naik`:""}.`:`${fr?`Hanya ${fr} saham yang sedang naik`:"Kebanyakan saham sedang turun"}. Pada kondisi seperti ini, harga saham bagus pun cenderung ikut tertekan.`;
     L.push(r.k==="naik"?"ℹ️ Secara historis, metode investor maupun trader sama-sama berjalan baik di kondisi ini.":r.k==="campuran"?"ℹ️ Saham yang lolos minimal 2 metode cenderung lebih meyakinkan.":"ℹ️ Metode yang secara historis lebih tahan saat pasar lesu: <b>Value, Dividen, dan Quality</b>.");
-    if(r.k==="tertekan") foot=`Kondisi dianggap membaik bila separuh saham kembali naik${r.b!=null?` (sekarang ${nf(r.b,0)}%)`:""}.`;
+    if(r.k==="tertekan") foot=`Kondisi dianggap membaik bila ${regUp(r,"saham","kembali naik")}${r.b!=null?` (sekarang ${nf(r.b,0)}%)`:""}.`;
   } else if(r.k==="naik"){ c="g"; title=pick(["Pasar sedang sehat. Boleh aktif berburu.","Angin sedang bagus. Saatnya aktif mencari saham.","Pasar lagi segar. Peluang terbuka lebar."],"m");
     why=`${fr?`${fr[0].toUpperCase()+fr.slice(1)} saham sedang naik`:"Mayoritas saham sedang naik"} dan ${idx} ikut menanjak.`;
     L.push("✔️ Semua cara penilaian (investor maupun trader) bisa dipakai.","✔️ Utamakan saham yang dipilih lebih dari satu cara, karena lebih meyakinkan.",`✔️ Tetap pasang ${tip("batas rugi","stop loss")}, terutama untuk trading cepat.`);
@@ -2026,7 +2030,7 @@ function saranMarket(opt){
   } else { c="r"; title=pick(["Pasar sedang lesu. Main aman dulu.","Pasar lagi turun. Pelan-pelan saja.","Cuaca pasar sedang mendung. Utamakan bertahan."],"m");
     why=`${fr?`Cuma ${fr} saham yang sedang naik`:"Kebanyakan saham sedang turun"}. Di kondisi begini, saham bagus pun gampang ikut turun.`;
     L.push("✔️ Kalau mau beli, pilih saham yang <b>murah, berkualitas, atau rajin bagi dividen</b>, dan belilah sedikit-sedikit.","✔️ Simpan sebagian uang tunai untuk kesempatan nanti.");
-    foot=`Kapan membaik? Kalau separuh saham sudah naik lagi${r.b!=null?` (sekarang ${nf(r.b,0)}%)`:""}.`; }
+    foot=`Kapan membaik? Kalau ${regUp(r,"saham","sudah naik lagi")}${r.b!=null?` (sekarang ${nf(r.b,0)}%)`:""}.`; }
   if(tr.length) L.push(SAFE?`ℹ️ Sinyal ${esc(nm(tr))} ${r.k==="tertekan"?"sedang sering meleset di pasar turun":"setahun terakhir hasilnya rugi setelah biaya"}, jadi tidak dihitung di Watchlist.`:`✖️ Lewati dulu ${esc(nm(tr))}${r.k==="tertekan"?": trading cepat sedang sering salah di pasar turun.":": setahun terakhir hasilnya rugi setelah biaya."}`);
   const flag=IS_ID?"🇮🇩":"🇺🇸";
   const html=`<div class="sv"><div class="svh sv-${c}">${SV[c]} ${flag} ${title}</div><p style="margin:4px 0 0">${why}</p>${L.length?`<ul class="sl">${L.map(l=>`<li>${l}</li>`).join("")}</ul>`:""}${foot?`<p class="note" style="margin:6px 0 0">${foot}</p>`:""}</div>${opt&&opt.cyc&&cycleNote()?`<p class="note" style="margin-top:8px">${cycleNote()}</p>`:""}`;
@@ -2255,7 +2259,7 @@ function renderPas(box){
   const near=d.near.length?`<div class="pas-near"><b>🟡 Hampir pas</b> <span class="note">harga tinggal ≤ 5% lagi ke area beli</span><ul style="margin:6px 0 0;padding-left:18px">${d.near.slice(0,8).map(x=>`<li class="row" data-t="${esc(x.t)}"><b class="tk">${esc(x.t)}</b> · area beli ${usd(x.pl.e)} <span class="note">(${nf(Math.abs(x.pl.dist),1)}% lagi)</span></li>`).join("")}</ul></div>`:"";
   let empty="";
   if(!now.length){
-    if(r.k==="tertekan") empty=`<p>⏸️ <b>Pasar sedang lesu, jadi semua pembelian baru ditunda.</b> ${d.held.length?`${d.held.length} saham sebenarnya sudah di area beli. Saham itu ditampilkan di bawah sebagai keterangan, tetapi belum dihitung ${T("waktunya pas","di area beli")} sampai pasar membaik`:"Daftar ini terisi lagi begitu pasar membaik"} (separuh saham kembali naik${r.b!=null?`, sekarang ${nf(r.b,0)}%`:""}).</p>`;
+    if(r.k==="tertekan") empty=`<p>⏸️ <b>Pasar sedang lesu, jadi semua pembelian baru ditunda.</b> ${d.held.length?`${d.held.length} saham sebenarnya sudah di area beli. Saham itu ditampilkan di bawah sebagai keterangan, tetapi belum dihitung ${T("waktunya pas","di area beli")} sampai pasar membaik`:"Daftar ini terisi lagi begitu pasar membaik"} (${regUp(r,"saham","kembali naik")}${r.b!=null?`; sekarang ${nf(r.b,0)}%`:""}).</p>`;
     else empty=`<p>Belum ada saham yang ${T("waktunya pas","berada di area beli")} hari ini${(typeof syrOnly!=="undefined"&&syrOnly)||(typeof noHsc!=="undefined"&&noHsc)||$("sector").value||$("q").value.trim()||ixFilter!=="ALL"?" dengan saringan yang dipilih. Coba longgarkan saringannya":""}.${d.near.length?" Lihat yang hampir pas di bawah.":""}</p>`;
   }
   const mk=SAFE?"":`<div class="mcard" style="padding:9px 12px;margin-bottom:10px;font-size:13.5px;background:${r.k==="naik"?"var(--good-soft)":r.k==="campuran"?"var(--warn-soft)":"var(--bad-soft)"}">${SV[r.k==="naik"?"g":r.k==="campuran"?"y":"r"]} Pasar ${r.k==="naik"?"sedang sehat":r.k==="campuran"?"campuran: beli bertahap saja":"sedang lesu"}${r.b!=null?` · ${nf(r.b,0)}% saham sedang naik`:""}.</div>`;
@@ -3629,7 +3633,7 @@ window.addEventListener("online",()=>autoCheck(true));
       const r=regime(), b=breadth(), mk=DATA.market||{};
       let s=`${IDX} sedang <b>${r.k}</b>.${b!=null?` Sekitar <b>${Math.round(b)}%</b> ${UNIT} ada di atas rata-rata 200 harinya.`:""}`;
       if(mk.text) s+=`<br><span class="note">${esc(mk.text)}</span>`;
-      if(r.k==="tertekan") s+=`<br>Aturan ChartFlow: saat pasar tertekan, metode trader cepat (CAN SLIM, Momentum, Swing) tidak dipakai di ${T("Saran","Keterangan")} dan Area beli. Kondisi dianggap membaik bila separuh ${UNIT} kembali di atas rata-rata 200 hari.`;
+      if(r.k==="tertekan") s+=`<br>Aturan ChartFlow: saat pasar tertekan, metode trader cepat (CAN SLIM, Momentum, Swing) tidak dipakai di ${T("Saran","Keterangan")} dan Area beli. Kondisi dianggap membaik bila ${regUp(r,UNIT,"kembali di atas rata-rata 200 hari")}.`;
       else if(r.k==="naik") s+=`<br>Aturan ChartFlow: semua metode yang lolos uji dipakai seperti biasa.`;
       return s; }
     if(k==="top"){
@@ -3753,7 +3757,7 @@ window.addEventListener("online",()=>autoCheck(true));
     const L=[], d=DATA||{}; L.push(`Pasar: ${MK==="id"?"BEI":MK==="us"?"Amerika":"kripto"}. Data diperbarui ${d.updatedAt?new Date(d.updatedAt).toLocaleString("id-ID",{timeZone:"Asia/Jakarta"}):"-"} WIB; harga penutupan ${d.priceDate||"-"}.`);
     if(CR){ const Lm=typeof lamp==="function"?lamp():{}; L.push(`Lampu BTC: ${Lm.g50?"hijau (BTC di atas rata-rata 50 hari)":"merah (BTC di bawah rata-rata 50 hari)"}. Aturan: sinyal beli baru hanya dinilai saat lampu hijau.`); }
     else { const r=regime(), b=breadth(); L.push(`Kondisi ${IDX}: ${r.k}. ${b!=null?Math.round(b)+"% "+UNIT+" di atas rata-rata 200 hari. ":""}${(d.market||{}).text||""}`);
-      if(r.k==="tertekan") L.push("Aturan ChartFlow saat pasar tertekan: CAN SLIM, Momentum, Swing tidak dipakai di Saran dan Area beli; rencana Area beli ditunda sampai separuh saham kembali di atas rata-rata 200 hari."); }
+      if(r.k==="tertekan") L.push(`Aturan ChartFlow saat pasar tertekan: CAN SLIM, Momentum, Swing tidak dipakai di Saran dan Area beli; rencana Area beli ditunda sampai ${regUp(r,"saham","kembali di atas rata-rata 200 hari")}.`); }
     if(typeof M!=="undefined") L.push("\nMETODE:"+M.map(m=>`\n${m.name}${m.title?" ("+m.title+")":""}: ${m.desc||""}${m.entry?" Syarat beli: "+m.entry.join(" "):""}${m.exit?" Syarat jual: "+m.exit.join(" "):""}`).join(""));
     const LTm=typeof LT!=="undefined"&&LT;
     if(LTm&&LTm.methods) L.push("\nUJI MUNDUR "+(typeof ltYrs==="function"?ltYrs():"")+" (rata-rata hasil per transaksi setelah biaya):"+Object.entries(LTm.methods).map(([m,v])=>` ${(typeof MID!=="undefined"&&MID[m]?MID[m].name:m)} ${nf(v.avg,2)}%, untung ${nf(v.win,0)}% transaksi, ${v.yp}/${v.y} tahun untung;`).join(""));
