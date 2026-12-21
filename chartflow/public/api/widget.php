@@ -12,8 +12,14 @@ $W = ['pasar' => [], 'pas' => [], 'watch' => []];
 
 $L = [];
 $st = [];
-foreach (['id' => 'IHSG', 'us' => 'S&P 500'] as $mk => $nm) { $d = scr_data($mk); if ($d) { $ok = !empty($d['market']['ok']); $st[] = $nm . ' ' . ($ok ? '✅' : '⚠️');
-    $W['pasar'][] = ['n' => $nm, 's' => $ok ? 'Naik' : 'Waspada', 'c' => $ok ? 'good' : 'warn']; } }
+// Status pasar = regime() aplikasi (naik/campuran/tertekan), dibaca dari file yang sama dengan angka "Di area beli",
+// supaya ambang 40%/50% tidak disalin ke sini. Bila file itu belum punya 'regime', kembali ke kondisi indeks saja.
+$REG = ['naik' => ['Naik', 'good', '✅'], 'campuran' => ['Campuran', 'warn', '🟡'], 'tertekan' => ['Lesu', 'bad', '🔴']];
+foreach (['id' => 'IHSG', 'us' => 'S&P 500'] as $mk => $nm) {
+    $rg = (scr_pas_live($mk) ?: [])['regime'] ?? null;
+    if (!isset($REG[$rg])) { $d = scr_data($mk); if (!$d) continue; $rg = !empty($d['market']['ok']) ? 'naik' : 'campuran'; }
+    [$lb, $cl, $ic] = $REG[$rg]; $st[] = "$nm $ic";
+    $W['pasar'][] = ['n' => $nm, 's' => $lb, 'c' => $cl]; }
 $k = scr_data('kr'); if ($k) { $g = !empty($k['lamp']['g50']); $st[] = 'BTC ' . ($g ? '🟢' : '🔴'); $W['pasar'][] = ['n' => 'BTC', 's' => $g ? 'Naik' : 'Turun', 'c' => $g ? 'good' : 'bad']; }
 if ($st) $L[] = implode(' · ', $st);
 $pa = [];
