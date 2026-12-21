@@ -2851,7 +2851,7 @@ function posEval(ps){
   const by={buy:[],sell:[]}; M.forEach(m=>{ const s=mget(o,m.id).s; if(!isEval(m.id,s)&&by[s]) by[s].push(m.name); });
   if(ps.method==="lain"&&by.sell.length) add(2,"🔴","sinyal Jual dari "+by.sell.join(", "));
   const z=nearZones(ps.code);
-  if(z&&z.r&&p>=z.r.lo*0.99) add(3,"🧱",`sudah di resistance R1 ${usd(z.r.lo)}: kenaikan bisa tertahan`);
+  if(z&&z.r&&p>=z.r.lo*0.99) add(3,"🧱",`sudah di resistance R1 ${usd(z.r.lo)}${z.r.hi>z.r.lo?"–"+usd(z.r.hi):""}: kenaikan bisa tertahan`);
   acts.sort((a,b)=>a.lv-b.lv);
   return {o,p,sh,cost,val,div,pl,plp,days,stop,target,acts,z,mx};
 }

@@ -165,3 +165,56 @@ function inbox_add(array &$db, string $code, string $k, string $title, string $t
     if (!empty($db['codes'][$code]['fcm'])) $GLOBALS['CF_PUSH'][] = [$code, end($list)];   // APK 2.6: push instan (dikirim setelah db_save)
 }
 function h(string $s): string { return htmlspecialchars($s, ENT_QUOTES, 'UTF-8'); }
+
+/** Aturan inti posisi saham BEI/AS, sama dengan posEval() di tab Portofolio. Dipakai alarm_check.php (notifikasi)
+ *  dan widget.php (status portofolio di widget). Kunci $ev dipakai untuk mencegah notifikasi ganda: jangan diganti.
+ *  $o = baris saham dari stocks.json (butuh price, m, momRank, payout, roe, de); $base = folder data pasar. */
+function porto_rules(array $ps, array $o, string $m, string $base, array $broken, string $day, int $now): array {
+    static $NAMES = ['canslim' => 'CAN SLIM', 'value' => 'Value', 'growth' => 'Growth', 'quality' => 'Quality', 'qvalue' => 'Quality Value', 'dividend' => 'Dividen', 'momentum' => 'Momentum', 'swing' => 'Swing'];
+    $closes = function (string $t, string $since) use ($base) {
+        $f = $base . '/ohlc/' . $t . '.json';
+        if (!preg_match('/^[A-Z0-9.\-]{1,12}$/', $t) || !is_file($f)) return [];
+        $j = json_decode((string)file_get_contents($f), true); $out = [];
+        foreach ($j['b'] ?? [] as $b) if ($b[0] >= $since) $out[] = (float)$b[4];
+        return $out;
+    };
+    $t = (string)($ps['code'] ?? '');
+    $p = (float)$o['price']; $buy = (float)($ps['price'] ?? 0); $meth = (string)($ps['method'] ?? 'lain');
+    $st = $o['m'][$meth] ?? null;
+    $stop = !empty($ps['stop']) ? (float)$ps['stop'] : null; $target = !empty($ps['target']) ? (float)$ps['target'] : null;
+    $ev = [];
+    $days = !empty($ps['date']) ? (int)floor(($now - strtotime($ps['date'])) / 86400) : null;
+    if ($meth === 'canslim') {
+        $stop = $stop ?: $buy * 0.93; $target = $target ?: $buy * 1.20;
+        $cl = !empty($ps['date']) ? $closes($t, $ps['date']) : [];
+        if ($cl && max(array_merge($cl, [$p])) >= $buy * 1.10 && $stop < $buy) $stop = $buy;
+    } elseif ($meth === 'value') {
+        $target = $target ?: $buy * 1.5;
+        if ($days !== null && $days >= 730) $ev['2y'] = '⏰ sudah 2 tahun: batas waktu aturan Graham terpenuhi';
+    } elseif ($meth === 'growth') {
+        if (!$target && !empty($st['lv']['target'])) $target = (float)$st['lv']['target'];
+    } elseif ($meth === 'quality') {
+        if (!empty($st['lv']['sell']) && $p >= $st['lv']['sell']) $ev['q'] = '🔴 harga sudah sangat mahal (FCF yield < 1,5%): aturan jual Terry Smith terpenuhi';
+    } elseif ($meth === 'qvalue') {
+        if ((isset($o['roe']) && $o['roe'] < 12) || (isset($o['de']) && ($o['de'] > 1 || $o['de'] < 0))) $ev['qv'] = '⚠️ peringatan evaluasi Quality Value (uji coba): periksa ulang ROE dan utang';
+    } elseif ($meth === 'dividend') {
+        if (isset($o['payout']) && $o['payout'] > 100) $ev['pay'] = '🔴 payout di atas 100%: dividen berisiko dipotong';
+    } elseif ($meth === 'momentum') {
+        if (isset($o['momRank']) && $o['momRank'] < 80) $ev['mom'] = '🔴 peringkat momentum ' . round($o['momRank']) . ' (< 80): aturan jual Momentum terpenuhi';
+    } elseif ($meth === 'swing') {
+        $cl = $closes($t, '0000'); $a5 = array_slice($cl, -5);
+        if (count($a5) === 5 && $p > array_sum($a5) / 5) $ev['s5'] = '🔴 harga sudah di atas rata-rata 5 hari: aturan jual Connors terpenuhi';
+    }
+    if ($st && ($st['s'] ?? '') === 'sell') $ev['sell'] = ($meth === 'qvalue' ? '⚠️ evaluasi metode ' : '🔴 tanda jual metode ') . ($NAMES[$meth] ?? $meth) . (!empty($st['rs']) ? ': ' . $st['rs'] : '');
+    if ($stop && $p <= $stop) $ev['stop'] = '🛑 harga menyentuh batas rugi ' . money_fmt($stop, $m) . ' (aturan stop)';
+    if ($target && $p >= $target) $ev['tgt'] = '🎯 target ' . money_fmt($target, $m) . ' tercapai (aturan target' . ($meth === 'canslim' ? " O'Neil" : '') . ')';
+    if (isset($broken[$t])) $ev['brk:' . $day] = '⚠️ harga ditutup di bawah lantai harga (support) hari ini';
+    return ['ev' => $ev, 'stop' => $stop, 'target' => $target, 'meth' => $meth];
+}
+/** Daftar saham yang support-nya jebol hari ini (cycles.json → watch.broken), sebagai [ticker => true]. */
+function porto_broken(string $base): array {
+    static $c = [];
+    if (!isset($c[$base])) { $cyc = json_decode((string)@file_get_contents($base . '/cycles.json'), true) ?: [];
+        $c[$base] = []; foreach ($cyc['watch']['broken'] ?? [] as $b) if (isset($b['t'])) $c[$base][$b['t']] = true; }
+    return $c[$base];
+}

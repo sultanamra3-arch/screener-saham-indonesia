@@ -1,5 +1,10 @@
 [
  {
+  "d": "2026-12-22",
+  "t": "🧩 Status portofolio di widget sama dengan aplikasi",
+  "x": "Widget Android kini memakai aturan posisi yang sama dengan tab Portofolio, termasuk support yang jebol hari itu dan aturan jual tiap metode, dan label kondisi pasar menjadi Naik, Campuran, atau Lesu."
+ },
+ {
   "d": "2026-12-18",
   "t": "🧩 Widget ikut harga jam bursa",
   "x": "Angka Di area beli di widget Android dan layar bot Telegram kini dihitung ulang setiap update harga jam bursa, sehingga sama dengan aplikasi; notifikasi tetap menunggu harga penutupan."

@@ -88,16 +88,7 @@ if ($m === 'kripto') { db_save($fh, $db); json_out(['ok' => true, 'm' => $m, 'da
 
 // ---- peringatan portofolio per pengguna (aturan inti yang sama dengan tab Portofolio)
 $byT = []; foreach ($d['stocks'] as $o) if (isset($o['ticker'])) $byT[$o['ticker']] = $o;
-$cyc = json_decode((string)@file_get_contents($base . '/cycles.json'), true) ?: [];
-$broken = []; foreach ($cyc['watch']['broken'] ?? [] as $b) $broken[$b['t']] = true;
-$NAMES = ['canslim' => 'CAN SLIM', 'value' => 'Value', 'growth' => 'Growth', 'quality' => 'Quality', 'qvalue' => 'Quality Value', 'dividend' => 'Dividen', 'momentum' => 'Momentum', 'swing' => 'Swing'];
-$closes = function (string $t, string $since) use ($base) {
-    $f = $base . '/ohlc/' . $t . '.json';
-    if (!preg_match('/^[A-Z0-9.\-]{1,12}$/', $t) || !is_file($f)) return [];
-    $j = json_decode((string)file_get_contents($f), true); $out = [];
-    foreach ($j['b'] ?? [] as $b) if ($b[0] >= $since) $out[] = (float)$b[4];
-    return $out;
-};
+$broken = porto_broken($base);
 $pkey = ($m === 'id' ? 'si' : 'ss') . '.porto';
 $psent = 0;
 foreach ($db['codes'] as $code => $c) {
@@ -113,35 +104,7 @@ foreach ($db['codes'] as $code => $c) {
         if (!$o || empty($o['price']) || $id === '') continue;
         $p = (float)$o['price']; $buy = (float)($ps['price'] ?? 0); $meth = (string)($ps['method'] ?? 'lain');
         if (!empty($c['pm']) && isset(CF_MNAME[$meth]) && !method_on($c, [$meth])) continue;   // pengguna: portofolio ikut pilihan metode (bot 🔔 Notifikasi)
-        $st = $o['m'][$meth] ?? null;
-        $stop = !empty($ps['stop']) ? (float)$ps['stop'] : null; $target = !empty($ps['target']) ? (float)$ps['target'] : null;
-        $ev = [];
-        $days = !empty($ps['date']) ? (int)floor(($now - strtotime($ps['date'])) / 86400) : null;
-        if ($meth === 'canslim') {
-            $stop = $stop ?: $buy * 0.93; $target = $target ?: $buy * 1.20;
-            $cl = !empty($ps['date']) ? $closes($t, $ps['date']) : [];
-            if ($cl && max(array_merge($cl, [$p])) >= $buy * 1.10 && $stop < $buy) $stop = $buy;
-        } elseif ($meth === 'value') {
-            $target = $target ?: $buy * 1.5;
-            if ($days !== null && $days >= 730) $ev['2y'] = '⏰ sudah 2 tahun: batas waktu aturan Graham terpenuhi';
-        } elseif ($meth === 'growth') {
-            if (!$target && !empty($st['lv']['target'])) $target = (float)$st['lv']['target'];
-        } elseif ($meth === 'quality') {
-            if (!empty($st['lv']['sell']) && $p >= $st['lv']['sell']) $ev['q'] = '🔴 harga sudah sangat mahal (FCF yield < 1,5%): aturan jual Terry Smith terpenuhi';
-        } elseif ($meth === 'qvalue') {
-            if ((isset($o['roe']) && $o['roe'] < 12) || (isset($o['de']) && ($o['de'] > 1 || $o['de'] < 0))) $ev['qv'] = '⚠️ peringatan evaluasi Quality Value (uji coba): periksa ulang ROE dan utang';
-        } elseif ($meth === 'dividend') {
-            if (isset($o['payout']) && $o['payout'] > 100) $ev['pay'] = '🔴 payout di atas 100%: dividen berisiko dipotong';
-        } elseif ($meth === 'momentum') {
-            if (isset($o['momRank']) && $o['momRank'] < 80) $ev['mom'] = '🔴 peringkat momentum ' . round($o['momRank']) . ' (< 80): aturan jual Momentum terpenuhi';
-        } elseif ($meth === 'swing') {
-            $cl = $closes($t, '0000'); $a5 = array_slice($cl, -5);
-            if (count($a5) === 5 && $p > array_sum($a5) / 5) $ev['s5'] = '🔴 harga sudah di atas rata-rata 5 hari: aturan jual Connors terpenuhi';
-        }
-        if ($st && ($st['s'] ?? '') === 'sell') $ev['sell'] = ($meth === 'qvalue' ? '⚠️ evaluasi metode ' : '🔴 tanda jual metode ') . ($NAMES[$meth] ?? $meth) . (!empty($st['rs']) ? ': ' . $st['rs'] : '');
-        if ($stop && $p <= $stop) $ev['stop'] = '🛑 harga menyentuh batas rugi ' . money_fmt($stop, $m) . ' (aturan stop)';
-        if ($target && $p >= $target) $ev['tgt'] = '🎯 target ' . money_fmt($target, $m) . ' tercapai (aturan target' . ($meth === 'canslim' ? " O'Neil" : '') . ')';
-        if (isset($broken[$t])) $ev['brk:' . $day] = '⚠️ harga ditutup di bawah lantai harga (support) hari ini';
+        $ev = porto_rules($ps, $o, $m, $base, $broken, $day, $now)['ev'];
         $keys = array_keys($ev);
         $keepSeen[$id] = array_values(array_filter($keys, function ($k) { return strpos($k, 'brk:') !== 0; }));
         $new = array_diff($keys, $seen[$id] ?? []);

@@ -39,11 +39,13 @@ foreach (['id', 'us', 'kr'] as $mk) {
 }
 if ($rows) { $L[] = '⭐ Watchlist'; $L = array_merge($L, $rows); }
 else $L[] = '⭐ Tandai saham dengan bintang untuk melihatnya di sini.';
-// APK 2.8: portofolio dengan status menurut aturan inti metode (sama dengan 💼 Portofolio di bot, bot_more.php)
+// APK 2.8: portofolio dengan status menurut aturan inti metode. BEI/AS memakai porto_rules() (lib.php), aturan yang sama
+// dengan tab Portofolio di aplikasi dan notifikasi alarm_check.php, termasuk support jebol hari ini. Kripto tetap aturan ringkas.
 $fh = fopen(CF_DB, 'r'); flock($fh, LOCK_SH); $dbx = json_decode((string)stream_get_contents($fh), true) ?: []; flock($fh, LOCK_UN); fclose($fh);
 $own = is_owner($dbx['codes'][$u['code']] ?? []);
-$LB = $own ? ['stop' => 'Stop', 'tgt' => 'Target', 'sell' => 'Jual', 'near' => 'Dekat stop', 'ok' => 'Tahan']
-           : ['stop' => 'Batas rugi', 'tgt' => 'Target', 'sell' => 'Tanda jual', 'near' => 'Dekat stop', 'ok' => 'Aman'];
+$LB = $own ? ['stop' => 'Stop', 'tgt' => 'Target', 'sell' => 'Jual', 'eval' => 'Evaluasi', 'cek' => 'Periksa', 'near' => 'Dekat stop', 'ok' => 'Tahan']
+           : ['stop' => 'Batas rugi', 'tgt' => 'Target', 'sell' => 'Tanda jual', 'eval' => 'Evaluasi', 'cek' => 'Periksa', 'near' => 'Dekat stop', 'ok' => 'Aman'];
+$nowTs = time();
 $uf = json_decode((string)@file_get_contents(user_file($u['code'])), true) ?: [];
 $po = [];
 foreach (['id' => 'si.porto', 'us' => 'ss.porto', 'kr' => 'kr.porto'] as $mk => $key) {
@@ -51,18 +53,32 @@ foreach (['id' => 'si.porto', 'us' => 'ss.porto', 'kr' => 'kr.porto'] as $mk => 
     foreach ((is_array($P['open'] ?? null) ? $P['open'] : []) as $ps) {
         $tk = (string)($ps['code'] ?? ''); if ($tk === '') continue;
         $o = scr_find($mk, $tk); $p = isset($o['price']) ? (float)$o['price'] : null; $buy = (float)($ps['price'] ?? 0); $meth = (string)($ps['method'] ?? '');
-        $stop = !empty($ps['stop']) ? (float)$ps['stop'] : ($meth === 'canslim' ? $buy * 0.93 : null);
-        $tgt = !empty($ps['target']) ? (float)$ps['target'] : ($meth === 'canslim' ? $buy * 1.2 : ($meth === 'value' ? $buy * 1.5 : null));
-        $st = $o['m'][$meth] ?? null;
-        if ($p !== null && $stop && $p <= $stop) $k = 'stop';
-        elseif ($p !== null && $tgt && $p >= $tgt) $k = 'tgt';
-        elseif ($st && ($st['s'] ?? '') === 'sell') $k = 'sell';
-        elseif ($p !== null && $stop && $p <= $stop * 1.03) $k = 'near';
-        else $k = 'ok';
+        if ($mk !== 'kr' && $p !== null) {
+            $base = (string)realpath(__DIR__ . '/../_appfiles/' . SCR_DIR[$mk] . '/data');
+            $R = porto_rules($ps, $o, $mk, $base, porto_broken($base), (string)(scr_data($mk)['priceDate'] ?? ''), $nowTs);
+            $ks = array_keys($R['ev']); $stop = $R['stop'];
+            $has = function (array $want) use ($ks) { foreach ($ks as $x) if (in_array($x, $want, true) || (strpos($x, 'brk:') === 0 && in_array('brk', $want, true))) return true; return false; };
+            $qvs = $meth === 'qvalue';                                        // urutan = tingkat di posEval(): stop, aturan jual, target,
+            if ($has(['stop'])) $k = 'stop';                                  // support jebol, lalu peringatan Quality Value (uji coba)
+            elseif ($has(['mom', 's5', 'q', 'pay', '2y']) || ($has(['sell']) && !$qvs)) $k = 'sell';
+            elseif ($has(['tgt'])) $k = 'tgt';
+            elseif ($has(['brk'])) $k = 'eval';
+            elseif ($has(['qv']) || ($has(['sell']) && $qvs)) $k = 'cek';
+            elseif ($stop && $p <= $stop * 1.03) $k = 'near';
+            else $k = 'ok';
+        } else {
+            $stop = !empty($ps['stop']) ? (float)$ps['stop'] : null; $tgt = !empty($ps['target']) ? (float)$ps['target'] : null;
+            $st = $o['m'][$meth] ?? null;
+            if ($p !== null && $stop && $p <= $stop) $k = 'stop';
+            elseif ($p !== null && $tgt && $p >= $tgt) $k = 'tgt';
+            elseif ($st && ($st['s'] ?? '') === 'sell') $k = 'sell';
+            elseif ($p !== null && $stop && $p <= $stop * 1.03) $k = 'near';
+            else $k = $p === null ? 'eval' : 'ok';
+        }
         $pl = ($p !== null && $buy > 0) ? ($p / $buy - 1) * 100 : null;
         $po[] = ['t' => $tk, 'p' => $p !== null ? scr_px($p, $mk) : '–', 'pl' => $pl === null ? '' : ($pl >= 0 ? '+' : '−') . scr_num(abs($pl)) . '%',
-            'up' => $pl === null ? -1 : ($pl >= 0 ? 1 : 0), 's' => $LB[$k], 'c' => ['stop' => 'bad', 'sell' => 'bad', 'tgt' => 'good', 'near' => 'warn', 'ok' => 'good'][$k],
-            'mk' => ['id' => 'id', 'us' => 'us', 'kr' => 'kripto'][$mk], 'r' => ['stop' => 0, 'sell' => 1, 'tgt' => 2, 'near' => 3, 'ok' => 4][$k]];
+            'up' => $pl === null ? -1 : ($pl >= 0 ? 1 : 0), 's' => $LB[$k], 'c' => ['stop' => 'bad', 'sell' => 'bad', 'tgt' => 'good', 'eval' => 'bad', 'cek' => 'warn', 'near' => 'warn', 'ok' => 'good'][$k],
+            'mk' => ['id' => 'id', 'us' => 'us', 'kr' => 'kripto'][$mk], 'r' => ['stop' => 0, 'sell' => 1, 'tgt' => 2, 'eval' => 3, 'cek' => 4, 'near' => 5, 'ok' => 6][$k]];
     }
 }
 usort($po, function ($a, $b) { return $a['r'] <=> $b['r']; });   // yang perlu perhatian paling atas

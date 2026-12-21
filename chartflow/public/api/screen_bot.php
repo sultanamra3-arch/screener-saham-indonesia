@@ -69,11 +69,11 @@ function scr_data(string $mk = 'id'): ?array {
     $src = __DIR__ . '/../_appfiles/' . SCR_DIR[$mk] . '/data/stocks.json';
     $dir = __DIR__ . '/../_data/scrc'; $cf = "$dir/$mk.php";
     $mt = is_file($src) ? (int)filemtime($src) : 0;
-    if ($mt && is_file($cf)) { $c = @include $cf; if (is_array($c) && ($c['_mt'] ?? 0) === $mt) return $cache[$mk] = $c; }
+    if ($mt && is_file($cf)) { $c = @include $cf; if (is_array($c) && ($c['_mt'] ?? 0) === $mt && ($c['_v'] ?? 0) === 2) return $cache[$mk] = $c; }
     $d = $mt ? json_decode((string)file_get_contents($src), true) : null;
     if (!is_array($d) || empty($d['stocks'])) return $cache[$mk] = null;
     $keepO = ['ticker', 'company', 'sector', 'price', 'chg1d', 'liq', 'syariah', 'hsc', 'momRank', 'rs', 'rk90', 'perf90', 'perf1m', 'sma50', 'sma200',
-        'rsi2', 'rsi14', 'pe', 'pb', 'roe', 'div', 'idx', 'usd', 'dv', 'ff', 'ffRisk'];
+        'rsi2', 'rsi14', 'pe', 'pb', 'roe', 'de', 'payout', 'div', 'idx', 'usd', 'dv', 'ff', 'ffRisk'];
     $keepM = ['s', 'lv', 'bp', 'p', 'rs', 'r'];
     $rows = [];
     foreach ($d['stocks'] as $o) {
@@ -82,7 +82,7 @@ function scr_data(string $mk = 'id'): ?array {
         foreach (($o['m'] ?? []) as $k => $st) if (is_array($st)) $x['m'][$k] = array_intersect_key($st, array_flip($keepM));
         $rows[] = $x;
     }
-    $c = ['_mt' => $mt, 'priceDate' => $d['priceDate'] ?? null, 'intraday' => $d['intraday'] ?? null, 'market' => $d['market'] ?? null,
+    $c = ['_mt' => $mt, '_v' => 2, 'priceDate' => $d['priceDate'] ?? null, 'intraday' => $d['intraday'] ?? null, 'market' => $d['market'] ?? null,
         'lamp' => $d['lamp'] ?? null, 'mom' => array_intersect_key($d['mom'] ?? [], array_flip(['next', 'n', 'win', 'avg', 'med', 'cagr', 'dd', 'from', 'yearly'])), 'stocks' => $rows];
     if (!is_dir($dir)) @mkdir($dir, 0750, true);
     $tmp = "$cf." . getmypid();
