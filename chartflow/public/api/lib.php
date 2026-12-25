@@ -218,3 +218,6 @@ function porto_broken(string $base): array {
         $c[$base] = []; foreach ($cyc['watch']['broken'] ?? [] as $b) if (isset($b['t'])) $c[$base][$b['t']] = true; }
     return $c[$base];
 }
+
+/** Permintaan dari aplikasi Android ChartFlow (WebView menambahkan "ChartFlowApp/<versi>" ke User-Agent). */
+function is_app(): bool { return strpos((string)($_SERVER['HTTP_USER_AGENT'] ?? ''), 'ChartFlowApp') !== false; }

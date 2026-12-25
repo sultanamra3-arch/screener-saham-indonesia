@@ -1,5 +1,10 @@
 [
  {
+  "d": "2026-12-25",
+  "t": "📱 Layar masuk baru di aplikasi Android",
+  "x": "Sebelum masuk, aplikasi kini menampilkan layar khusus bersama Flo untuk kode akses dan minta akses, tanpa perlu memperbarui APK."
+ },
+ {
   "d": "2026-12-22",
   "t": "🧩 Status portofolio di widget sama dengan aplikasi",
   "x": "Widget Android kini memakai aturan posisi yang sama dengan tab Portofolio, termasuk support yang jebol hari itu dan aturan jual tiap metode, dan label kondisi pasar menjadi Naik, Campuran, atau Lesu."

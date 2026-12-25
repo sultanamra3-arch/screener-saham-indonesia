@@ -12,7 +12,9 @@ if (!$f || strpos($f, $root . DIRECTORY_SEPARATOR) !== 0 || !is_file($f)) { http
 $ext = strtolower(pathinfo($f, PATHINFO_EXTENSION));
 $u = session_user();
 if (!$u) {
-    if ($ext === 'html') { header('Location: /?masuk=1&next=' . rawurlencode('/app/' . preg_replace('#index\.html$#', '', $p))); exit; }
+    if ($ext === 'html') { $next = rawurlencode('/app/' . preg_replace('#index\.html$#', '', $p));
+        // aplikasi Android (User-Agent berisi ChartFlowApp): layar masuk khusus aplikasi; browser: halaman depan
+        header('Location: ' . (is_app() ? '/masuk.html?next=' : '/?masuk=1&next=') . $next); exit; }
     http_response_code(401); header('Content-Type: application/json'); echo '{"error":"login"}'; exit;
 }
 $types = ['html' => 'text/html; charset=utf-8', 'json' => 'application/json', 'js' => 'text/javascript; charset=utf-8', 'css' => 'text/css',

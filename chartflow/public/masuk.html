@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1d4ed8">
+<meta name="robots" content="noindex">
+<title>Masuk · ChartFlow</title>
+<!-- Layar masuk khusus aplikasi Android (gate.php & logout.php mengarahkan ke sini bila User-Agent berisi ChartFlowApp).
+     Pengunjung browser biasa tetap memakai halaman depan (/?masuk=1). Logika masuk & minta akses = halaman depan. -->
+<link rel="icon" type="image/png" sizes="32x32" href="/img/favicon-32.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+<style>
+:root{--bg:#f3f5fa;--surface:#fff;--sunk:#eef1f7;--line:#e3e7ef;--fg:#111827;--muted:#6b7280;--accent:#1d4ed8;--accent-soft:#e3ebfd;
+  --good:#0f9960;--good-soft:#e2f6ec;--bad:#d9363e;--bad-soft:#fde6e7;color-scheme:light}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg)}
+body{color:var(--fg);font-family:"Plus Jakarta Sans","Segoe UI",system-ui,sans-serif;font-size:15px;line-height:1.5;-webkit-tap-highlight-color:transparent}
+a{color:var(--accent);font-weight:700;text-decoration:none;cursor:pointer}
+.app{max-width:480px;margin:0 auto;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;position:relative;overflow:hidden;background:var(--bg)}
+.hero{position:relative;flex:none;min-height:400px;padding:calc(26px + env(safe-area-inset-top)) 22px 70px;color:#fff;overflow:hidden;
+  background:radial-gradient(120% 80% at 80% 0%,#3b82f6 0%,#1d4ed8 45%,#1e3a8a 100%)}
+.hero:before,.hero:after{content:"";position:absolute;border-radius:50%;background:rgba(255,255,255,.08)}
+.hero:before{width:260px;height:260px;right:-80px;top:-60px}.hero:after{width:180px;height:180px;left:-60px;bottom:-10px}
+.brand{display:flex;align-items:center;gap:10px;position:relative;z-index:1}
+.brand img{width:36px;height:36px;border-radius:10px;box-shadow:0 0 0 2px rgba(255,255,255,.25)}
+.brand b{font-size:18px;font-weight:800}
+.hero h1{font-size:28px;line-height:1.12;font-weight:800;margin:26px 0 8px;letter-spacing:-.02em;position:relative;z-index:1;max-width:230px}
+.hero p{margin:0;opacity:.88;font-size:14.5px;max-width:175px;position:relative;z-index:1}
+.flo{position:absolute;right:-14px;bottom:62px;width:150px;height:auto;z-index:1;filter:drop-shadow(0 14px 18px rgba(0,0,0,.25))}
+.sheet{position:relative;z-index:2;margin-top:-40px;flex:1;background:var(--bg);border-radius:28px 28px 0 0;padding:26px 20px calc(16px + env(safe-area-inset-bottom));display:flex;flex-direction:column}
+.f{display:block;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 0 8px}
+.in{width:100%;border:1.5px solid var(--line);background:var(--surface);color:var(--fg);border-radius:14px;outline:none;transition:border-color .15s,box-shadow .15s;font-family:inherit;font-size:16px;font-weight:500;line-height:1.4;padding:13px 15px}
+.in:focus{border-color:var(--accent);box-shadow:0 0 0 4px var(--accent-soft)}
+.code{height:56px;text-align:center;font-weight:600;font-size:19px;letter-spacing:.12em;text-transform:uppercase}
+.code::placeholder{letter-spacing:.08em;color:#a0a8b8;font-weight:500}
+textarea.in{resize:none}
+.btn{display:flex;align-items:center;justify-content:center;width:100%;height:54px;margin-top:14px;border:0;border-radius:999px;background:var(--accent);color:#fff;font-family:inherit;font-size:17px;font-weight:700;cursor:pointer;box-shadow:0 8px 18px rgba(29,78,216,.3)}
+.btn:disabled{opacity:.6}
+.btn.sec{height:auto;min-height:48px;padding:10px 14px;line-height:1.3;background:var(--surface);color:var(--fg);border:1.5px solid var(--line);box-shadow:none;font-size:14.5px}
+.ask{margin-top:16px;text-align:center;font-size:14.5px;color:var(--muted)}
+.msg{margin:10px 0 0;font-size:14px;min-height:0}
+.msg:empty{display:none}.msg.ok{color:var(--good)}.msg.no{color:var(--bad)}
+.kick{margin-top:12px;padding:12px;border-radius:14px;background:var(--surface);border:1px dashed var(--muted);font-size:14px}
+.kick p{margin:0 0 4px}
+.agree{display:flex;gap:10px;align-items:flex-start;font-size:13.5px;color:var(--muted);margin-top:14px}
+.agree input{margin-top:3px;width:18px;height:18px;flex:none;accent-color:var(--accent)}
+.agree a{font-weight:600}
+.back{display:inline-flex;align-items:center;gap:6px;font-size:15px;margin:0 0 14px}
+.sheet h2{font-size:20px;font-weight:800;margin:0 0 4px;letter-spacing:-.01em}
+.sheet .s{margin:0 0 16px;color:var(--muted);font-size:14px}
+.gap{margin-top:14px}
+.foot{margin-top:auto;padding-top:22px;text-align:center;font-size:11.5px;line-height:1.5;color:var(--muted)}
+.foot a{color:var(--muted);font-weight:500}
+[hidden]{display:none!important}
+.hp{position:absolute;left:-9999px}
+body.minta .hero{min-height:0;padding-bottom:58px}body.minta .hero h1,body.minta .hero p,body.minta .flo{display:none}
+@media (max-height:640px){.hero{min-height:340px}.flo{width:120px}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="hero">
+    <div class="brand"><img src="/img/icon-192.png" alt="" width="36" height="36"><b>ChartFlow</b></div>
+    <h1>Baca pasar dengan tenang, bareng Flo.</h1>
+    <p>Saham BEI, Wall Street, dan kripto dalam satu aplikasi.</p>
+    <img class="flo" src="/img/ui/flo-hai.webp" alt="" width="247" height="234">
+  </header>
+
+  <main class="sheet">
+    <form id="fLogin" autocomplete="off">
+      <label class="f" for="code">Kode akses</label>
+      <input class="in code" id="code" name="code" placeholder="CF-XXXX-XXXX" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" required maxlength="14">
+      <button class="btn" type="submit">Masuk</button>
+      <p class="msg" id="mLogin" role="alert"></p>
+      <div class="kick" id="kickBox" hidden><p>Anda bisa mengeluarkan perangkat yang paling lama tidak dipakai, lalu masuk di perangkat ini. Hanya bisa <b>1× per 24 jam</b>; portofolio Anda tetap aman.</p>
+        <button type="button" class="btn sec" id="kickBtn">Keluarkan perangkat lama &amp; masuk di sini</button></div>
+      <p class="ask">Belum punya kode? <a href="#minta">Minta akses →</a></p>
+    </form>
+
+    <form id="fReq" hidden>
+      <a class="back" href="#">‹ Kembali ke masuk</a>
+      <h2>Minta akses</h2>
+      <p class="s">Permintaan Anda dikirim ke pengelola. Kode akan dikirim ke kontak Anda setelah disetujui.</p>
+      <label class="f" for="nm">Nama</label><input class="in" id="nm" name="name" placeholder="Nama lengkap" required maxlength="60" autocomplete="name">
+      <div class="gap"><label class="f" for="ct">WhatsApp atau Telegram</label><input class="in" id="ct" name="contact" placeholder="0812… atau @username" required maxlength="60"></div>
+      <div class="gap"><label class="f" for="rs">Untuk apa? (opsional)</label><textarea class="in" id="rs" name="why" rows="2" maxlength="200" placeholder="mis. belajar saham dividen"></textarea></div>
+      <input type="text" name="website" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
+      <label class="agree"><input type="checkbox" name="agree" required><span>Saya setuju dengan <a href="/syarat.html">Syarat Penggunaan</a> dan <a href="/privasi.html">Kebijakan Privasi</a>, dan memahami bahwa ChartFlow adalah alat edukasi, bukan saran investasi.</span></label>
+      <button class="btn" type="submit">Kirim permintaan</button>
+      <p class="msg" id="mReq" role="alert"></p>
+    </form>
+
+    <div class="foot">Alat bantu edukasi, bukan ajakan membeli atau menjual.<br>Saham dan kripto berisiko; keputusan tetap di tangan Anda · <a href="/privasi.html">Privasi</a> · <a href="/syarat.html">Syarat</a></div>
+  </main>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+async function post(url,data){ const r=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data),credentials:"same-origin"}); let j={}; try{ j=await r.json(); }catch(e){} return j; }
+function goApp(){ const n=new URLSearchParams(location.search).get("next"); let m="id"; try{ const lm=localStorage.getItem("lastMarket"); m=lm==="us"||lm==="kripto"?lm:"id"; }catch(e){}
+  location.replace((n&&/^\/app\//.test(n))?n:"/app/"+m+"/"); }
+// sudah masuk (mis. tombol kembali setelah login): langsung ke screener
+fetch("/api/me.php",{credentials:"same-origin"}).then(r=>r.json()).then(j=>{ if(j&&j.ok) goApp(); }).catch(()=>{});
+// tampilan: #minta = formulir minta akses (tombol kembali Android menutupnya)
+function view(){ const m=location.hash==="#minta"; $("fLogin").hidden=m; $("fReq").hidden=!m; document.body.classList.toggle("minta",m); window.scrollTo(0,0); }
+addEventListener("hashchange",view); view();
+async function doLogin(b,kick){ const m=$("mLogin"); b.disabled=true; m.className="msg"; m.textContent=kick?"Mengeluarkan perangkat lama…":"Memeriksa…";
+  const j=await post("/api/login.php",{code:$("code").value,kick:!!kick}); b.disabled=false;
+  $("kickBox").hidden=!(j.full&&j.canKick);
+  if(j.ok){ m.className="msg ok"; m.textContent=(j.kicked?"Perangkat lama dikeluarkan. ":"")+"Berhasil. Berlaku sampai "+j.exp+"."; setTimeout(goApp,j.kicked?1200:600); }
+  else { m.className="msg no"; m.textContent=j.msg||"Gagal masuk. Coba lagi."; } }
+$("fLogin").addEventListener("submit",ev=>{ ev.preventDefault(); doLogin(ev.submitter||ev.target.querySelector("[type=submit]"),false); });
+$("kickBtn").addEventListener("click",ev=>doLogin(ev.currentTarget,true));
+$("code").addEventListener("input",()=>{ $("kickBox").hidden=true; });
+$("fReq").addEventListener("submit",async ev=>{ ev.preventDefault(); const f=ev.target, b=ev.submitter||f.querySelector("[type=submit]"), m=$("mReq"); b.disabled=true; m.className="msg"; m.textContent="Mengirim…";
+  const j=await post("/api/request.php",{name:f.name.value,contact:f.contact.value,why:f.why.value,website:f.website.value,agree:f.agree.checked}); b.disabled=false;
+  if(j.ok){ m.className="msg ok"; m.textContent=j.msg||"Terkirim."; f.reset(); } else { m.className="msg no"; m.textContent=j.msg||"Gagal mengirim. Coba lagi."; } });
+</script>
+</body>
+</html>

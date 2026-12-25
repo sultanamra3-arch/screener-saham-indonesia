@@ -54,7 +54,7 @@ HEAD_JS = r'''<script>
   window.CF_KEYS=KEYS;
   try{
     var x=new XMLHttpRequest(); x.open("GET","/api/store.php",false); x.send();
-    if(x.status===401){ location.replace("/?masuk=1&next="+encodeURIComponent(location.pathname)); return; }
+    if(x.status===401){ location.replace((/ChartFlowApp/.test(navigator.userAgent)?"/masuk.html?next=":"/?masuk=1&next=")+encodeURIComponent(location.pathname)); return; }
     if(x.status===200){
       var j=JSON.parse(x.responseText);
       if(j.ok){
@@ -169,7 +169,7 @@ BODY_JS = r'''<dialog id="cfDlg"><div class="b"><b style="font-size:18px" id="cf
       .then(function(r){ return r.json().then(function(j){ return [r.status,j]; }); })
       .then(function(a){ busy=false;
         if(a[1].ok){ var now=pending(); Object.keys(p).forEach(function(k){ if(now[k]===p[k]) delete now[k]; }); try{ localStorage.setItem("cf.pending",JSON.stringify(now)); }catch(e){} if(s) s.textContent="tersimpan di akun ✓"; if(Object.keys(now).length) flush(); }
-        else { if(s) s.textContent=a[1].msg||"gagal menyimpan"; if(a[0]===401) location.replace("/?masuk=1"); } })
+        else { if(s) s.textContent=a[1].msg||"gagal menyimpan"; if(a[0]===401) location.replace(/ChartFlowApp/.test(navigator.userAgent)?"/masuk.html":"/?masuk=1"); } })
       .catch(function(){ busy=false; if(s) s.textContent="offline: akan dikirim saat online"; });
   }
   window.CF_SYNC=function(k,v){
