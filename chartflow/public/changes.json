@@ -1,5 +1,10 @@
 [
  {
+  "d": "2027-01-01",
+  "t": "📅 Tahun di tanggal sinyal",
+  "x": "Tanggal sinyal beli dan jual di rincian tiap saham dan koin kini mencantumkan tahunnya, misalnya 31 Des 2025."
+ },
+ {
   "d": "2026-12-25",
   "t": "📱 Layar masuk baru di aplikasi Android",
   "x": "Sebelum masuk, aplikasi kini menampilkan layar khusus bersama Flo untuk kode akses dan minta akses, tanpa perlu memperbarui APK."
